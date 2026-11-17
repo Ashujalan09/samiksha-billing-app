@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Edit2, Trash2 } from 'lucide-react';
+import { Calendar, Edit2, Landmark, PlusCircle, Trash2, Users } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate } from '../core/formatters';
 import {
@@ -51,7 +51,6 @@ export const LoansPage: React.FC = () => {
     [emiParty, db.loans, db.vouchers, db.expenses]
   );
 
-  // Live EMI calculator values
   const pNum = Number(amount || 0);
   const mNum = Number(emiMonths || 0);
   const eNum = Number(emiAmount || 0);
@@ -137,58 +136,65 @@ export const LoansPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Loan KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-blue-600">
+      {/* Loan & Stock Summary KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 tabular-nums">
+        <div className="ui-card border-t-3 border-t-blue-600 p-4">
           <div className="text-xs font-semibold text-slate-500">Total Loan Received</div>
-          <div className="text-xl font-extrabold">{fmt(partyLedger.totalReceived)}</div>
-        </div>
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-emerald-600">
-          <div className="text-xs font-semibold text-slate-500">
-            Total Loan Repaid (EMI Paid as on Date)
+          <div className="text-xl font-extrabold text-slate-900 mt-1">
+            {fmt(partyLedger.totalReceived)}
           </div>
-          <div className="text-xl font-extrabold text-emerald-700">
+        </div>
+        <div className="ui-card border-t-3 border-t-emerald-600 p-4">
+          <div className="text-xs font-semibold text-slate-500">Total Loan Repaid</div>
+          <div className="text-xl font-extrabold text-emerald-700 mt-1">
             {fmt(partyLedger.totalRepaid)}
           </div>
         </div>
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-rose-500">
+        <div className="ui-card border-t-3 border-t-rose-500 p-4">
           <div className="text-xs font-semibold text-slate-500">Loan Balance (To Pay)</div>
-          <div className="text-xl font-extrabold text-rose-700">
+          <div className="text-xl font-extrabold text-rose-700 mt-1">
             {fmt(partyLedger.totalBalance)}
           </div>
         </div>
-      </div>
-
-      {/* Stock Totals Box on Loan Page */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-slate-700">
-          <div className="text-xs font-semibold text-slate-500">
-            Stock in Hand — Purchase Value
+        <div className="ui-card border-t-3 border-t-slate-700 p-4">
+          <div className="text-xs font-semibold text-slate-500">Stock — Purchase Cost</div>
+          <div className="text-xl font-bold text-slate-900 mt-1">
+            {fmt(stockTotals.totalPurchaseValue)}
           </div>
-          <div className="text-xl font-bold">{fmt(stockTotals.totalPurchaseValue)}</div>
         </div>
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-emerald-600">
-          <div className="text-xs font-semibold text-slate-500">
-            Stock in Hand — Best Salable Value
-          </div>
-          <div className="text-xl font-bold text-emerald-700">
+        <div className="ui-card border-t-3 border-t-emerald-600 p-4">
+          <div className="text-xs font-semibold text-slate-500">Stock — Salable Value</div>
+          <div className="text-xl font-bold text-emerald-700 mt-1">
             {fmt(stockTotals.totalSalableValue)}
           </div>
         </div>
       </div>
 
       {/* Party-wise Loan Balance */}
-      <div className="bg-white rounded-xl p-5 border-2 border-slate-900 shadow-xs space-y-2">
-        <h3 className="text-base font-bold text-slate-900">👥 Loan Balance — Party-wise</h3>
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-xs">
-            <thead className="bg-[#F8FAFC] text-slate-600">
+      <div className="ui-card p-5 space-y-3.5">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Loan Balance — Party-wise</h3>
+              <p className="text-xs text-slate-500">
+                Click any lender row to inspect their complete chronological statement below
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
               <tr>
-                <th className="p-2.5 text-left">Party</th>
-                <th className="p-2.5 text-right">Loan Received (+)</th>
-                <th className="p-2.5 text-right">Loan Repaid (-)</th>
-                <th className="p-2.5 text-right">Balance as on Date</th>
-                <th className="p-2.5 text-left">Last Entry</th>
+                <th className="text-left">Party / Lender</th>
+                <th className="text-right">Loan Received (+)</th>
+                <th className="text-right">Loan Repaid (-)</th>
+                <th className="text-right">Balance as on Date</th>
+                <th className="text-left">Last Entry</th>
               </tr>
             </thead>
             <tbody>
@@ -196,15 +202,18 @@ export const LoansPage: React.FC = () => {
                 <tr
                   key={p.party}
                   onClick={() => showParty(p.party)}
-                  className="border-t border-slate-100 hover:bg-amber-50 cursor-pointer"
+                  className="cursor-pointer hover:bg-blue-50/50"
                 >
-                  <td className="p-2.5 font-bold">
-                    {p.party} <span className="text-slate-400 font-normal">(click)</span>
+                  <td className="font-bold text-slate-900">
+                    {p.party}{' '}
+                    <span className="ml-1.5 text-[11px] font-medium text-blue-600">
+                      View Statement →
+                    </span>
                   </td>
-                  <td className="p-2.5 text-right">{fmt(p.gave)}</td>
-                  <td className="p-2.5 text-right text-rose-700">{fmt(p.returned)}</td>
-                  <td className="p-2.5 text-right font-extrabold">{fmt(p.balance)}</td>
-                  <td className="p-2.5">{fmtDate(p.lastDate)}</td>
+                  <td className="text-right font-medium">{fmt(p.gave)}</td>
+                  <td className="text-right text-rose-700 font-medium">{fmt(p.returned)}</td>
+                  <td className="text-right font-extrabold text-slate-900">{fmt(p.balance)}</td>
+                  <td className="text-slate-600">{fmtDate(p.lastDate)}</td>
                 </tr>
               ))}
             </tbody>
@@ -213,17 +222,27 @@ export const LoansPage: React.FC = () => {
       </div>
 
       {/* Date-wise Loan Statement */}
-      <div ref={statementRef} className="bg-white rounded-xl p-5 border-2 border-slate-900 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold text-slate-900">📒 Date-wise Loan Statement</h3>
+      <div ref={statementRef} className="ui-card p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <Landmark className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Date-wise Loan Statement</h3>
+              <p className="text-xs text-slate-500">
+                Detailed ledger entries including direct loans, vouchers, and third-party expenses
+              </p>
+            </div>
+          </div>
           <div className="flex items-center gap-2 text-xs">
-            <label className="font-bold">Show for Lender:</label>
+            <label className="font-semibold text-slate-600">Show for Lender:</label>
             <select
               value={selectedParty}
               onChange={(e) => setSelectedParty(e.target.value)}
-              className="px-3 py-1.5 border border-slate-300 rounded-lg"
+              className="ui-input w-auto text-xs font-medium"
             >
-              <option value="NONE">-- Click a party above / select --</option>
+              <option value="NONE">-- Select a party above --</option>
               <option value="ALL">All Parties</option>
               {partyLedger.parties.map((p) => (
                 <option key={p.party} value={p.party}>
@@ -234,41 +253,47 @@ export const LoansPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-xs">
-            <thead className="bg-[#F8FAFC] text-slate-600">
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
               <tr>
-                <th className="p-2.5 text-left">Date</th>
-                <th className="p-2.5 text-left">Party</th>
-                <th className="p-2.5 text-left">Particulars</th>
-                <th className="p-2.5 text-left">Mode</th>
-                <th className="p-2.5 text-left">Book</th>
-                <th className="p-2.5 text-right">Received (+)</th>
-                <th className="p-2.5 text-right">Paid (-)</th>
-                <th className="p-2.5 text-right">Party Balance</th>
+                <th className="text-left">Date</th>
+                <th className="text-left">Party</th>
+                <th className="text-left">Particulars</th>
+                <th className="text-left">Mode</th>
+                <th className="text-left">Book</th>
+                <th className="text-right">Received (+)</th>
+                <th className="text-right">Paid (-)</th>
+                <th className="text-right">Party Balance</th>
               </tr>
             </thead>
             <tbody>
               {selectedParty === 'NONE' ? (
                 <tr>
-                  <td colSpan={8} className="p-6 text-center text-slate-500">
-                    Click on Shriram Finance / Upendra Rana / Nirmala Shrungare above to see their
-                    entries here.
+                  <td colSpan={8} className="p-8 text-center text-slate-500">
+                    Click on Shriram Finance, Upendra Rana, or Nirmala Shrungare above to view their
+                    chronological loan statement.
                   </td>
                 </tr>
               ) : (
                 statementRows.map((r, i) => (
-                  <tr key={i} className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="p-2.5 whitespace-nowrap">{fmtDate(r.date)}</td>
-                    <td className="p-2.5 font-bold">{r.party}</td>
-                    <td className="p-2.5">{r.desc}</td>
-                    <td className="p-2.5">{r.mode}</td>
-                    <td className="p-2.5">{r.book}</td>
-                    <td className="p-2.5 text-right">{r.rec ? fmt(r.rec) : '-'}</td>
-                    <td className="p-2.5 text-right text-rose-700">
+                  <tr key={i}>
+                    <td className="whitespace-nowrap text-slate-600">{fmtDate(r.date)}</td>
+                    <td className="font-bold text-slate-900">{r.party}</td>
+                    <td className="text-slate-700">{r.desc}</td>
+                    <td>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                        {r.mode}
+                      </span>
+                    </td>
+                    <td className="text-slate-600">{r.book}</td>
+                    <td className="text-right font-medium text-emerald-700">
+                      {r.rec ? fmt(r.rec) : '-'}
+                    </td>
+                    <td className="text-right font-medium text-rose-700">
                       {r.paid ? fmt(r.paid) : '-'}
                     </td>
-                    <td className="p-2.5 text-right font-extrabold">{fmt(r.balance)}</td>
+                    <td className="text-right font-extrabold text-slate-900">{fmt(r.balance)}</td>
                   </tr>
                 ))
               )}
@@ -278,52 +303,51 @@ export const LoansPage: React.FC = () => {
       </div>
 
       {/* Add Loan Entry Form */}
-      <div className="no-print bg-white rounded-xl p-5 border-2 border-slate-900 shadow-xs">
-        <h3 className="text-base font-bold text-slate-900 mb-3">
-          {editingId ? '✏️ Edit Loan Entry' : '➕ Add Loan Entry'}
-        </h3>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="no-print ui-card overflow-hidden">
+        <div className="flex items-center gap-2.5 bg-slate-50/80 border-b border-slate-200 px-5 py-3">
+          <PlusCircle className="w-4 h-4 text-blue-600" />
+          <h3 className="text-sm font-bold text-slate-900">
+            {editingId ? 'Edit Loan Entry' : 'Add Loan or EMI Repayment Entry'}
+          </h3>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Date *</label>
+              <label className="ui-label">Date *</label>
               <input
                 type="date"
                 required
                 value={loanDate}
                 onChange={(e) => setLoanDate(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                What happened? *
-              </label>
+              <label className="ui-label">Transaction Type *</label>
               <select
                 value={loanType}
                 onChange={(e) =>
                   setLoanType(e.target.value as 'Loan Received' | 'Loan Repayment')
                 }
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               >
                 <option value="Loan Received">Loan Received (+)</option>
                 <option value="Loan Repayment">EMI / Repayment (-)</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Lender Name *
-              </label>
+              <label className="ui-label">Lender Name *</label>
               <input
                 type="text"
                 required
                 placeholder="e.g. Shriram Finance, HDFC"
                 value={bank}
                 onChange={(e) => setBank(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Amount ₹ *</label>
+              <label className="ui-label">Amount (₹) *</label>
               <input
                 type="number"
                 min="0.01"
@@ -331,15 +355,15 @@ export const LoansPage: React.FC = () => {
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="ui-input tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Mode *</label>
+              <label className="ui-label">Payment Mode *</label>
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               >
                 <option value="Bank">Bank (NEFT / Transfer)</option>
                 <option value="Cash">Cash</option>
@@ -348,86 +372,86 @@ export const LoansPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Loan A/c Ref
-              </label>
+              <label className="ui-label">Loan A/c Reference</label>
               <input
                 type="text"
+                placeholder="Optional account/loan ref"
                 value={ref}
                 onChange={(e) => setRef(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="ui-input font-mono-code"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Note</label>
+              <label className="ui-label">Note</label>
               <input
                 type="text"
+                placeholder="Optional remarks"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               />
             </div>
           </div>
 
-          <div className="border border-dashed border-slate-400 rounded-lg p-3 bg-slate-50">
-            <div className="text-xs font-bold text-slate-700 mb-2">
-              EMI Details (Optional — fill for new EMI loan)
+          <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70">
+            <div className="text-xs font-bold text-slate-700 mb-2.5">
+              EMI Schedule Configuration (Optional — fill when recording a new EMI loan)
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">EMI Months</label>
+                <label className="ui-label">EMI Months</label>
                 <input
                   type="number"
                   min={1}
                   value={emiMonths}
                   onChange={(e) => setEmiMonths(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white"
+                  className="ui-input tabular-nums"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">EMI Amount ₹</label>
+                <label className="ui-label">EMI Amount (₹)</label>
                 <input
                   type="number"
                   step="0.01"
                   value={emiAmount}
                   onChange={(e) => setEmiAmount(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white"
+                  className="ui-input tabular-nums"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">EMI Start Date</label>
+                <label className="ui-label">EMI Start Date</label>
                 <input
                   type="date"
                   value={emiStart}
                   onChange={(e) => setEmiStart(e.target.value)}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white"
+                  className="ui-input"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Interest Rate (Auto)</label>
+                <label className="ui-label">Interest Rate (Auto)</label>
                 <input
                   type="text"
                   readOnly
                   value={flatRate}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded bg-slate-100"
+                  className="ui-input bg-slate-100 text-slate-600"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Total Payable (Auto)</label>
+                <label className="ui-label">Total Payable (Auto)</label>
                 <input
                   type="text"
                   readOnly
                   value={totalPayable ? fmt(totalPayable) : ''}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded bg-slate-100"
+                  className="ui-input bg-slate-100 text-slate-600 tabular-nums"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Total Interest (Auto)</label>
+                <label className="ui-label">Total Interest (Auto)</label>
                 <input
                   type="text"
                   readOnly
                   value={totalInterest ? fmt(totalInterest) : ''}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded bg-slate-100"
+                  className="ui-input bg-slate-100 text-slate-600 tabular-nums"
                 />
               </div>
             </div>
@@ -437,15 +461,15 @@ export const LoansPage: React.FC = () => {
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
             >
-              {saving ? 'Saving...' : editingId ? 'Update Loan Entry' : '💾 Save Loan Entry'}
+              {saving ? 'Saving...' : editingId ? 'Update Loan Entry' : 'Save Loan Entry'}
             </button>
             {editingId && (
               <button
                 type="button"
                 onClick={resetForm}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
               >
                 Cancel Edit
               </button>
@@ -455,15 +479,25 @@ export const LoansPage: React.FC = () => {
       </div>
 
       {/* EMI Schedule */}
-      <div className="bg-white rounded-xl p-5 border-2 border-slate-900 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold text-slate-900">📅 EMI Schedule (Automatic)</h3>
+      <div className="ui-card p-5 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+              <Calendar className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">EMI Schedule (Automatic)</h3>
+              <p className="text-xs text-slate-500">
+                Tracks monthly installment status against recorded repayments
+              </p>
+            </div>
+          </div>
           <select
             value={emiParty}
             onChange={(e) => setEmiParty(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-slate-300 rounded-lg"
+            className="ui-input w-auto text-xs font-medium"
           >
-            <option value="">-- Select Party --</option>
+            <option value="">-- Select Lender --</option>
             {emiParties.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -473,38 +507,58 @@ export const LoansPage: React.FC = () => {
         </div>
 
         {emiSchedule ? (
-          <div className="space-y-2">
-            <p className="text-xs text-slate-700">
-              <strong>{emiParty}</strong> | Principal: {fmt(emiSchedule.principal)} | EMI:{' '}
-              {fmt(emiSchedule.emiAmt)} × {emiSchedule.months} months | Rate:{' '}
-              {emiSchedule.rate.toFixed(2)}% / yr | Paid: {fmt(emiSchedule.paidTotal)} | Pending:{' '}
-              {fmt(emiSchedule.pendingLoan)}
-            </p>
-            <div className="overflow-x-auto border border-slate-200 rounded-lg">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-100">
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 text-slate-700 tabular-nums">
+              <span>
+                <strong>Lender:</strong> {emiParty}
+              </span>
+              <span>
+                <strong>Principal:</strong> {fmt(emiSchedule.principal)}
+              </span>
+              <span>
+                <strong>Installment:</strong> {fmt(emiSchedule.emiAmt)} × {emiSchedule.months} mos
+              </span>
+              <span>
+                <strong>Flat Rate:</strong> {emiSchedule.rate.toFixed(2)}% / yr
+              </span>
+              <span className="text-emerald-700 font-semibold">
+                <strong>Paid:</strong> {fmt(emiSchedule.paidTotal)}
+              </span>
+              <span className="text-rose-700 font-semibold">
+                <strong>Pending:</strong> {fmt(emiSchedule.pendingLoan)}
+              </span>
+            </div>
+            <div className="ui-table-wrap">
+              <table className="ui-table">
+                <thead>
                   <tr>
-                    <th className="p-2 text-left">EMI No</th>
-                    <th className="p-2 text-left">Due Date</th>
-                    <th className="p-2 text-right">EMI Amount</th>
-                    <th className="p-2 text-right">Paid</th>
-                    <th className="p-2 text-left">Paid Date</th>
-                    <th className="p-2 text-left">Status</th>
+                    <th className="text-left">EMI No</th>
+                    <th className="text-left">Due Date</th>
+                    <th className="text-right">EMI Amount</th>
+                    <th className="text-right">Paid Amount</th>
+                    <th className="text-left">Paid Date</th>
+                    <th className="text-left">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {emiSchedule.rows.map((r) => (
-                    <tr key={r.no} className="border-t border-slate-100">
-                      <td className="p-2">{r.no}</td>
-                      <td className="p-2">{fmtDate(r.due)}</td>
-                      <td className="p-2 text-right">{fmt(r.emi)}</td>
-                      <td className="p-2 text-right">{r.paid ? fmt(r.paid) : '-'}</td>
-                      <td className="p-2">{r.paidDate ? fmtDate(r.paidDate) : '-'}</td>
-                      <td className="p-2 font-semibold">
+                    <tr key={r.no}>
+                      <td className="font-mono-code font-semibold">#{r.no}</td>
+                      <td>{fmtDate(r.due)}</td>
+                      <td className="text-right font-medium">{fmt(r.emi)}</td>
+                      <td className="text-right font-semibold text-emerald-700">
+                        {r.paid ? fmt(r.paid) : '-'}
+                      </td>
+                      <td>{r.paidDate ? fmtDate(r.paidDate) : '-'}</td>
+                      <td>
                         {r.paid ? (
-                          <span className="text-emerald-700">Paid</span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+                            Paid
+                          </span>
                         ) : (
-                          <span className="text-amber-700">Pending</span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                            Pending
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -514,52 +568,64 @@ export const LoansPage: React.FC = () => {
             </div>
           </div>
         ) : (
-          <p className="text-xs text-slate-500">
-            Select a party (e.g., Shriram Finance) to view its EMI schedule.
+          <p className="text-xs text-slate-500 py-2">
+            Select a lender (such as Shriram Finance) above to inspect its monthly EMI schedule.
           </p>
         )}
       </div>
 
       {/* Loan List (Editable) */}
-      <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200 space-y-3">
-        <h3 className="text-base font-bold text-slate-900">
-          📋 Loan List (Loan Page Entries — Edit / Delete here)
-        </h3>
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-xs">
-            <thead className="bg-[#F8FAFC] text-slate-600">
+      <div className="ui-card p-5 space-y-3.5">
+        <div className="border-b border-slate-100 pb-3">
+          <h3 className="text-base font-bold text-slate-900">
+            Direct Loan Entries (Edit / Delete)
+          </h3>
+          <p className="text-xs text-slate-500">
+            Direct loan disbursements and repayments recorded on this page
+          </p>
+        </div>
+
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
               <tr>
-                <th className="p-2.5 text-left">Date</th>
-                <th className="p-2.5 text-left">Type</th>
-                <th className="p-2.5 text-left">Bank / From</th>
-                <th className="p-2.5 text-left">Mode</th>
-                <th className="p-2.5 text-left">Ref</th>
-                <th className="p-2.5 text-left">Note</th>
-                <th className="p-2.5 text-right">Inflow (+)</th>
-                <th className="p-2.5 text-right">Outflow (-)</th>
-                <th className="p-2.5 text-left">Actions</th>
+                <th className="text-left">Date</th>
+                <th className="text-left">Type</th>
+                <th className="text-left">Bank / Lender</th>
+                <th className="text-left">Mode</th>
+                <th className="text-left">Ref</th>
+                <th className="text-left">Note</th>
+                <th className="text-right">Inflow (+)</th>
+                <th className="text-right">Outflow (-)</th>
+                <th className="text-left">Actions</th>
               </tr>
             </thead>
             <tbody>
               {db.loans.map((l, idx) => {
                 const isRec = l.type === 'Loan Received';
                 return (
-                  <tr key={l.id || idx} className="border-t border-slate-100">
-                    <td className="p-2.5">{fmtDate(l.date)}</td>
-                    <td className="p-2.5 font-bold">{l.type}</td>
-                    <td className="p-2.5">{l.bank}</td>
-                    <td className="p-2.5">{l.mode}</td>
-                    <td className="p-2.5">{l.ref || '-'}</td>
-                    <td className="p-2.5">{l.note || '-'}</td>
-                    <td className="p-2.5 text-right">{isRec ? fmt(l.amount) : '-'}</td>
-                    <td className="p-2.5 text-right text-rose-700">
+                  <tr key={l.id || idx}>
+                    <td className="whitespace-nowrap text-slate-600">{fmtDate(l.date)}</td>
+                    <td className="font-bold text-slate-900">{l.type}</td>
+                    <td className="font-medium text-slate-800">{l.bank}</td>
+                    <td>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                        {l.mode}
+                      </span>
+                    </td>
+                    <td className="font-mono-code text-slate-500">{l.ref || '-'}</td>
+                    <td className="text-slate-600">{l.note || '-'}</td>
+                    <td className="text-right font-semibold text-emerald-700">
+                      {isRec ? fmt(l.amount) : '-'}
+                    </td>
+                    <td className="text-right font-semibold text-rose-700">
                       {!isRec ? fmt(l.amount) : '-'}
                     </td>
-                    <td className="p-2.5 space-x-1">
+                    <td className="whitespace-nowrap space-x-1">
                       <button
                         type="button"
                         onClick={() => startEdit(l)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 bg-blue-50 text-blue-700 font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 font-semibold cursor-pointer"
                       >
                         <Edit2 className="w-3 h-3" /> Edit
                       </button>
@@ -568,7 +634,7 @@ export const LoansPage: React.FC = () => {
                         onClick={() => {
                           if (confirm('Delete this loan entry?')) void deleteLoan(l, idx);
                         }}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-200 bg-rose-50 text-rose-700 font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 p-1.5 rounded-md border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>

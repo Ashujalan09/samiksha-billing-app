@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { CalendarRange } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt } from '../core/formatters';
 import { getPurchaseTotal, getSaleNetAmount, getSalePendingAmount } from '../core/ledger';
@@ -65,134 +66,183 @@ export const MonthlyDashboardPage: React.FC = () => {
   }).filter((m) => m.prefix >= businessStartMonth);
 
   return (
-    <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <h3 className="text-base font-bold text-slate-900">Monthly & Yearly Performance</h3>
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <label className="font-semibold text-slate-600">View Mode:</label>
-            <select
-              value={viewMode}
-              onChange={(e) => setViewMode(e.target.value as 'single' | 'allyears')}
-              className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
-            >
-              <option value="single">Single Month</option>
-              <option value="allyears">All Months for Selected Year</option>
-            </select>
-          </div>
-          {viewMode === 'single' ? (
-            <div className="flex items-center gap-2">
-              <label className="font-semibold text-slate-600">Month:</label>
-              <input
-                type="month"
-                min={businessStartMonth}
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
-              />
+    <div className="space-y-5">
+      <div className="ui-card p-5 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center">
+              <CalendarRange className="w-4 h-4" />
             </div>
-          ) : (
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Monthly & Yearly Performance</h3>
+              <p className="text-xs text-slate-500">
+                Active business periods starting from {businessStartMonth}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs">
             <div className="flex items-center gap-2">
-              <label className="font-semibold text-slate-600">Year:</label>
+              <label className="font-semibold text-slate-600">View Mode:</label>
               <select
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-300 rounded-lg"
+                value={viewMode}
+                onChange={(e) => setViewMode(e.target.value as 'single' | 'allyears')}
+                className="ui-input w-auto text-xs font-medium"
               >
-                <option value="2025">2025</option>
-                <option value="2026">2026</option>
-                <option value="2027">2027</option>
+                <option value="single">Single Month</option>
+                <option value="allyears">All Months for Selected Year</option>
               </select>
             </div>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-blue-600 p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Sales Billed</div>
-          <div className="text-lg font-bold">{fmt(summary.sales)}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-emerald-600 p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Collections</div>
-          <div className="text-lg font-bold text-emerald-700">{fmt(summary.collections)}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Receivable</div>
-          <div className="text-lg font-bold text-rose-700">{fmt(summary.receivable)}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Purchases</div>
-          <div className="text-lg font-bold">{fmt(summary.purchases)}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Operating Expenses</div>
-          <div className="text-lg font-bold">{fmt(summary.expenses)}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-blue-600 p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Net Operating Surplus</div>
-          <div className="text-lg font-bold">{fmt(summary.netSurplus)}</div>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto border border-slate-200 rounded-lg">
-        <table className="w-full text-xs">
-          <thead className="bg-[#F8FAFC] text-slate-600">
-            <tr>
-              <th className="p-2.5 text-left">Month</th>
-              <th className="p-2.5 text-right">Sales Billed</th>
-              <th className="p-2.5 text-right">Collections Received</th>
-              <th className="p-2.5 text-right">Receivable (Balance)</th>
-              <th className="p-2.5 text-right">Purchase Cost</th>
-              <th className="p-2.5 text-right">Operating Expenses</th>
-              <th className="p-2.5 text-right">Net Surplus</th>
-            </tr>
-          </thead>
-          <tbody>
             {viewMode === 'single' ? (
-              <tr className="border-t border-slate-100">
-                <td className="p-2.5 font-bold">{selectedMonth}</td>
-                <td className="p-2.5 text-right">{fmt(summary.sales)}</td>
-                <td className="p-2.5 text-right">{fmt(summary.collections)}</td>
-                <td className="p-2.5 text-right font-semibold text-rose-700">
-                  {fmt(summary.receivable)}
-                </td>
-                <td className="p-2.5 text-right">{fmt(summary.purchases)}</td>
-                <td className="p-2.5 text-right">{fmt(summary.expenses)}</td>
-                <td className="p-2.5 text-right font-extrabold text-slate-900">
-                  {fmt(summary.netSurplus)}
-                </td>
-              </tr>
+              <div className="flex items-center gap-2">
+                <label className="font-semibold text-slate-600">Month:</label>
+                <input
+                  type="month"
+                  min={businessStartMonth}
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="ui-input w-auto text-xs font-medium"
+                />
+              </div>
             ) : (
-              <>
-                {months.map((m) => (
-                  <tr key={m.prefix} className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="p-2.5 font-semibold">{m.label}</td>
-                    <td className="p-2.5 text-right">{fmt(m.sales)}</td>
-                    <td className="p-2.5 text-right">{fmt(m.collections)}</td>
-                    <td className="p-2.5 text-right font-semibold text-rose-700">
-                      {fmt(m.receivable)}
-                    </td>
-                    <td className="p-2.5 text-right">{fmt(m.purchases)}</td>
-                    <td className="p-2.5 text-right">{fmt(m.expenses)}</td>
-                    <td className="p-2.5 text-right font-bold text-slate-900">
-                      {fmt(m.netSurplus)}
+              <div className="flex items-center gap-2">
+                <label className="font-semibold text-slate-600">Year:</label>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  className="ui-input w-auto text-xs font-medium"
+                >
+                  <option value="2025">2025</option>
+                  <option value="2026">2026</option>
+                  <option value="2027">2027</option>
+                </select>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tabular-nums">
+          <div className="rounded-xl border border-slate-200 border-t-3 border-t-blue-600 bg-slate-50/40 p-3.5">
+            <div className="text-[11px] font-semibold text-slate-500">Sales Billed</div>
+            <div className="text-lg font-extrabold text-slate-900 mt-0.5">{fmt(summary.sales)}</div>
+          </div>
+          <div className="rounded-xl border border-slate-200 border-t-3 border-t-emerald-600 bg-slate-50/40 p-3.5">
+            <div className="text-[11px] font-semibold text-slate-500">Collections</div>
+            <div className="text-lg font-extrabold text-emerald-700 mt-0.5">
+              {fmt(summary.collections)}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 border-t-3 border-t-rose-500 bg-slate-50/40 p-3.5">
+            <div className="text-[11px] font-semibold text-slate-500">Receivable</div>
+            <div className="text-lg font-extrabold text-rose-700 mt-0.5">
+              {fmt(summary.receivable)}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 border-t-3 border-t-indigo-600 bg-slate-50/40 p-3.5">
+            <div className="text-[11px] font-semibold text-slate-500">Purchases</div>
+            <div className="text-lg font-extrabold text-slate-900 mt-0.5">
+              {fmt(summary.purchases)}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 border-t-3 border-t-rose-500 bg-slate-50/40 p-3.5">
+            <div className="text-[11px] font-semibold text-slate-500">Operating Expenses</div>
+            <div className="text-lg font-extrabold text-slate-900 mt-0.5">
+              {fmt(summary.expenses)}
+            </div>
+          </div>
+          <div
+            className={`rounded-xl border border-slate-200 border-t-3 bg-slate-50/40 p-3.5 ${
+              summary.netSurplus >= 0 ? 'border-t-emerald-600' : 'border-t-rose-600'
+            }`}
+          >
+            <div className="text-[11px] font-semibold text-slate-500">Net Operating Surplus</div>
+            <div
+              className={`text-lg font-extrabold mt-0.5 ${
+                summary.netSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              }`}
+            >
+              {fmt(summary.netSurplus)}
+            </div>
+          </div>
+        </div>
+
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
+              <tr>
+                <th className="text-left">Month</th>
+                <th className="text-right">Sales Billed</th>
+                <th className="text-right">Collections Received</th>
+                <th className="text-right">Receivable (Balance)</th>
+                <th className="text-right">Purchase Cost</th>
+                <th className="text-right">Operating Expenses</th>
+                <th className="text-right">Net Surplus</th>
+              </tr>
+            </thead>
+            <tbody>
+              {viewMode === 'single' ? (
+                <tr>
+                  <td className="font-bold text-slate-900">{selectedMonth}</td>
+                  <td className="text-right font-semibold">{fmt(summary.sales)}</td>
+                  <td className="text-right text-emerald-700 font-semibold">
+                    {fmt(summary.collections)}
+                  </td>
+                  <td className="text-right font-semibold text-rose-700">
+                    {fmt(summary.receivable)}
+                  </td>
+                  <td className="text-right">{fmt(summary.purchases)}</td>
+                  <td className="text-right">{fmt(summary.expenses)}</td>
+                  <td
+                    className={`text-right font-extrabold ${
+                      summary.netSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                    }`}
+                  >
+                    {fmt(summary.netSurplus)}
+                  </td>
+                </tr>
+              ) : (
+                <>
+                  {months.map((m) => (
+                    <tr key={m.prefix}>
+                      <td className="font-semibold text-slate-900">{m.label}</td>
+                      <td className="text-right">{fmt(m.sales)}</td>
+                      <td className="text-right text-emerald-700 font-medium">
+                        {fmt(m.collections)}
+                      </td>
+                      <td className="text-right font-semibold text-rose-700">
+                        {fmt(m.receivable)}
+                      </td>
+                      <td className="text-right">{fmt(m.purchases)}</td>
+                      <td className="text-right">{fmt(m.expenses)}</td>
+                      <td
+                        className={`text-right font-bold ${
+                          m.netSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {fmt(m.netSurplus)}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-slate-300 bg-slate-100/90 font-extrabold">
+                    <td className="text-slate-900">TOTAL FOR YEAR {selectedYear}</td>
+                    <td className="text-right text-slate-900">{fmt(summary.sales)}</td>
+                    <td className="text-right text-emerald-700">{fmt(summary.collections)}</td>
+                    <td className="text-right text-rose-700">{fmt(summary.receivable)}</td>
+                    <td className="text-right text-slate-900">{fmt(summary.purchases)}</td>
+                    <td className="text-right text-slate-900">{fmt(summary.expenses)}</td>
+                    <td
+                      className={`text-right ${
+                        summary.netSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {fmt(summary.netSurplus)}
                     </td>
                   </tr>
-                ))}
-                <tr className="border-t-2 border-slate-300 bg-slate-100 font-extrabold">
-                  <td className="p-2.5">TOTAL FOR YEAR {selectedYear}</td>
-                  <td className="p-2.5 text-right">{fmt(summary.sales)}</td>
-                  <td className="p-2.5 text-right">{fmt(summary.collections)}</td>
-                  <td className="p-2.5 text-right text-rose-700">{fmt(summary.receivable)}</td>
-                  <td className="p-2.5 text-right">{fmt(summary.purchases)}</td>
-                  <td className="p-2.5 text-right">{fmt(summary.expenses)}</td>
-                  <td className="p-2.5 text-right text-slate-900">{fmt(summary.netSurplus)}</td>
-                </tr>
-              </>
-            )}
-          </tbody>
-        </table>
+                </>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

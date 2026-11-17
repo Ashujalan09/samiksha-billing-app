@@ -1,12 +1,11 @@
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { Package, Trash2 } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate } from '../core/formatters';
 
 export const ExpensesPage: React.FC = () => {
   const { db, deleteExpense } = useBilling();
 
-  // Combine db.expenses + Paid Vouchers (excluding Loan/EMI)
   const rows = [
     ...db.expenses.map((e, origIdx) => ({
       date: e.date,
@@ -63,63 +62,78 @@ export const ExpensesPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-blue-600">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
+        <div className="ui-card border-t-3 border-t-blue-600 p-4">
           <div className="text-xs font-semibold text-slate-500">
             Samiksha Ladies Fashion Expense
           </div>
-          <div className="text-xl font-bold text-slate-900">{fmt(samikshaTotal)}</div>
+          <div className="text-xl font-bold text-slate-900 mt-1">{fmt(samikshaTotal)}</div>
         </div>
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-blue-600">
+        <div className="ui-card border-t-3 border-t-indigo-600 p-4">
           <div className="text-xs font-semibold text-slate-500">
             Individual / Other Expenses
           </div>
-          <div className="text-xl font-bold text-slate-900">{fmt(otherTotal)}</div>
+          <div className="text-xl font-bold text-slate-900 mt-1">{fmt(otherTotal)}</div>
         </div>
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-rose-500">
+        <div className="ui-card border-t-3 border-t-rose-500 p-4">
           <div className="text-xs font-semibold text-slate-500">Total Expenses Paid</div>
-          <div className="text-xl font-bold">{fmt(expPaidTotal)}</div>
+          <div className="text-xl font-extrabold text-slate-900 mt-1">{fmt(expPaidTotal)}</div>
         </div>
-        <div className="bg-white rounded-xl p-4 border border-slate-200 border-l-4 border-l-amber-500">
+        <div className="ui-card border-t-3 border-t-amber-500 p-4">
           <div className="text-xs font-semibold text-slate-500">Receivables / Deposits</div>
-          <div className="text-xl font-bold text-rose-700">{fmt(expRecTotal)}</div>
+          <div className="text-xl font-extrabold text-rose-700 mt-1">{fmt(expRecTotal)}</div>
         </div>
       </div>
 
       {/* Expense Register */}
-      <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200">
-        <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 mb-3">
-          Expense Register
-        </h3>
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-xs">
-            <thead className="bg-[#F8FAFC] text-slate-600">
+      <div className="ui-card p-5 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+              <Package className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Expense Register</h3>
+              <p className="text-xs text-slate-500">
+                {rows.length} consolidated expense and payment voucher entries
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
               <tr>
-                <th className="p-2.5 text-left">Date</th>
-                <th className="p-2.5 text-left">Category</th>
-                <th className="p-2.5 text-left">Description</th>
-                <th className="p-2.5 text-left">Paid To</th>
-                <th className="p-2.5 text-left">Paid By</th>
-                <th className="p-2.5 text-left">Mode</th>
-                <th className="p-2.5 text-right">Amount Paid</th>
-                <th className="p-2.5 text-right">Receivable / Deposit</th>
-                <th className="p-2.5 text-left">Action</th>
+                <th className="text-left">Date</th>
+                <th className="text-left">Category</th>
+                <th className="text-left">Description</th>
+                <th className="text-left">Paid To</th>
+                <th className="text-left">Paid By</th>
+                <th className="text-left">Mode</th>
+                <th className="text-right">Amount Paid</th>
+                <th className="text-right">Receivable / Deposit</th>
+                <th className="text-left">Action</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={i} className="border-t border-slate-100 hover:bg-slate-50">
-                  <td className="p-2.5 whitespace-nowrap">{fmtDate(r.date)}</td>
-                  <td className="p-2.5 font-bold">{r.category}</td>
-                  <td className="p-2.5">{r.desc}</td>
-                  <td className="p-2.5">{r.paidTo}</td>
-                  <td className="p-2.5">{r.paidBy}</td>
-                  <td className="p-2.5">{r.mode}</td>
-                  <td className="p-2.5 text-right font-bold">{fmt(r.amount)}</td>
-                  <td className="p-2.5 text-right font-bold text-rose-700">
-                    {fmt(r.receivable)}
+                <tr key={i}>
+                  <td className="whitespace-nowrap text-slate-600">{fmtDate(r.date)}</td>
+                  <td className="font-bold text-slate-900">{r.category}</td>
+                  <td className="text-slate-700">{r.desc}</td>
+                  <td className="font-medium text-slate-800">{r.paidTo}</td>
+                  <td className="text-slate-600">{r.paidBy}</td>
+                  <td>
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                      {r.mode}
+                    </span>
                   </td>
-                  <td className="p-2.5">
+                  <td className="text-right font-bold text-slate-900">{fmt(r.amount)}</td>
+                  <td className="text-right font-bold text-rose-700">
+                    {r.receivable ? fmt(r.receivable) : '-'}
+                  </td>
+                  <td>
                     {r.source === 'Expenses' && r.origRecord ? (
                       <button
                         type="button"
@@ -128,7 +142,8 @@ export const ExpensesPage: React.FC = () => {
                             void deleteExpense(r.origRecord!, r.origIdx);
                           }
                         }}
-                        className="p-1 text-rose-700 hover:bg-rose-50 rounded cursor-pointer"
+                        className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-md cursor-pointer"
+                        title="Delete expense"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

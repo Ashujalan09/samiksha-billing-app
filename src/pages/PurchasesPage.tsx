@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Plus, Trash2 } from 'lucide-react';
+import { Edit2, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate } from '../core/formatters';
 import {
@@ -27,6 +27,22 @@ export const PurchasesPage: React.FC = () => {
   const suppliers = useMemo(
     () => Array.from(new Set(db.purchases.map((p) => p.supplier).filter(Boolean))),
     [db.purchases]
+  );
+
+  const invoiceDraftTotal = useMemo(
+    () =>
+      items.reduce(
+        (sum, pi) =>
+          sum +
+          getPurchaseLineTotal(
+            Number(pi.qty || 0),
+            Number(pi.rate || 0),
+            Number(pi.discount || 0),
+            Number(pi.gstRate || 0)
+          ),
+        0
+      ),
+    [items]
   );
 
   const resetForm = () => {
@@ -84,36 +100,55 @@ export const PurchasesPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200">
-        <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4">
-          {editingId
-            ? `✏️ Editing Purchase Invoice: ${invoiceNo} (${supplier})`
-            : 'Add Wholesale Purchase Stock (Multi-Line Entry)'}
-        </h3>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="ui-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/80 border-b border-slate-200 px-5 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center">
+              <ShoppingBag className="w-4 h-4" />
+            </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                {editingId
+                  ? `Editing Purchase Invoice: ${invoiceNo} (${supplier})`
+                  : 'Add Wholesale Purchase Stock (Multi-Line Entry)'}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Total = (Qty × Rate − Discount) + GST on discounted amount · MRP & Our Price auto-computed
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+              Draft Invoice Total
+            </span>
+            <span className="text-sm font-extrabold text-slate-900 tabular-nums">
+              {fmt(invoiceDraftTotal)}
+            </span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div>
+              <label className="ui-label">Invoice Date</label>
               <input
                 type="date"
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Supplier Name
-              </label>
+              <label className="ui-label">Supplier Name</label>
               <input
                 type="text"
                 required
                 list="supplierList"
+                placeholder="Wholesale vendor name"
                 value={supplier}
                 onChange={(e) => setSupplier(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               />
               <datalist id="supplierList">
                 {suppliers.map((s) => (
@@ -122,127 +157,134 @@ export const PurchasesPage: React.FC = () => {
               </datalist>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Supplier GSTIN
-              </label>
+              <label className="ui-label">Supplier GSTIN</label>
               <input
                 type="text"
-                placeholder="Optional GSTIN"
+                placeholder="Optional 15-digit GSTIN"
                 value={gstin}
-                onChange={(e) => setGstin(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                className="ui-input font-mono-code"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Invoice No</label>
+              <label className="ui-label">Supplier Invoice No</label>
               <input
                 type="text"
                 required
+                placeholder="e.g. INV-102"
                 value={invoiceNo}
                 onChange={(e) => setInvoiceNo(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input font-mono-code font-semibold"
               />
             </div>
           </div>
 
-          <div className="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-2">
-            <div className="hidden sm:grid sm:grid-cols-12 gap-2 text-[11px] font-bold text-slate-600 px-1">
+          <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50">
+            <div className="hidden sm:grid sm:grid-cols-12 gap-2 bg-slate-100/80 border-b border-slate-200 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <div className="col-span-3">Item Name</div>
               <div className="col-span-2">Category</div>
-              <div className="col-span-1">Qty</div>
-              <div className="col-span-2">Rate (1 pc)</div>
-              <div className="col-span-1">GST %</div>
-              <div className="col-span-2">Discount ₹</div>
+              <div className="col-span-1 text-right">Qty</div>
+              <div className="col-span-2 text-right">Rate (1 pc)</div>
+              <div className="col-span-1 text-right">GST %</div>
+              <div className="col-span-2 text-right">Discount ₹</div>
               <div className="col-span-1" />
             </div>
 
-            {items.map((pi, idx) => (
-              <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <input
-                  type="text"
-                  required
-                  placeholder="Item Name"
-                  list="purchaseItemList"
-                  value={pi.item}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], item: e.target.value };
-                    setItems(next);
-                  }}
-                  className="sm:col-span-3 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Category"
-                  value={pi.category}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], category: e.target.value };
-                    setItems(next);
-                  }}
-                  className="sm:col-span-2 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  required
-                  placeholder="Qty"
-                  value={pi.qty}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], qty: Number(e.target.value || 1) };
-                    setItems(next);
-                  }}
-                  className="sm:col-span-1 px-2 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  placeholder="Rate"
-                  value={pi.rate}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], rate: Number(e.target.value || 0) };
-                    setItems(next);
-                  }}
-                  className="sm:col-span-2 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <input
-                  type="number"
-                  step="0.1"
-                  required
-                  placeholder="GST%"
-                  value={pi.gstRate}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], gstRate: Number(e.target.value || 0) };
-                    setItems(next);
-                  }}
-                  className="sm:col-span-1 px-2 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="Disc ₹"
-                  value={pi.discount || 0}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], discount: Number(e.target.value || 0) };
-                    setItems(next);
-                  }}
-                  className="sm:col-span-2 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => setItems(items.filter((_, i) => i !== idx))}
-                  className="sm:col-span-1 px-2 py-1.5 rounded-lg bg-rose-100 text-rose-800 text-xs font-bold cursor-pointer"
+            <div className="divide-y divide-slate-200/70 p-3 space-y-2.5 sm:space-y-0">
+              {items.map((pi, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center pt-2.5 first:pt-0"
                 >
-                  ×
-                </button>
-              </div>
-            ))}
+                  <input
+                    type="text"
+                    required
+                    placeholder="Item Name"
+                    list="purchaseItemList"
+                    value={pi.item}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx] = { ...next[idx], item: e.target.value };
+                      setItems(next);
+                    }}
+                    className="sm:col-span-3 ui-input"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Category"
+                    value={pi.category}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx] = { ...next[idx], category: e.target.value };
+                      setItems(next);
+                    }}
+                    className="sm:col-span-2 ui-input"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    placeholder="Qty"
+                    value={pi.qty}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx] = { ...next[idx], qty: Number(e.target.value || 1) };
+                      setItems(next);
+                    }}
+                    className="sm:col-span-1 ui-input text-right tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    placeholder="Rate"
+                    value={pi.rate}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx] = { ...next[idx], rate: Number(e.target.value || 0) };
+                      setItems(next);
+                    }}
+                    className="sm:col-span-2 ui-input text-right tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    step="0.1"
+                    required
+                    placeholder="GST%"
+                    value={pi.gstRate}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx] = { ...next[idx], gstRate: Number(e.target.value || 0) };
+                      setItems(next);
+                    }}
+                    className="sm:col-span-1 ui-input text-right tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="Disc ₹"
+                    value={pi.discount || 0}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx] = { ...next[idx], discount: Number(e.target.value || 0) };
+                      setItems(next);
+                    }}
+                    className="sm:col-span-2 ui-input text-right tabular-nums"
+                  />
+                  <div className="sm:col-span-1 flex justify-end sm:justify-center">
+                    <button
+                      type="button"
+                      disabled={items.length === 1}
+                      onClick={() => setItems(items.filter((_, i) => i !== idx))}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-30 transition cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
 
             <datalist id="purchaseItemList">
               {stockItems.map((st) => (
@@ -250,29 +292,30 @@ export const PurchasesPage: React.FC = () => {
               ))}
             </datalist>
 
-            <p className="text-[11px] text-slate-500">
-              Total = (Qty × Rate − Discount) + GST on discounted amount. MRP & Our Price are
-              calculated automatically.
-            </p>
-            <button
-              type="button"
-              onClick={() =>
-                setItems([
-                  ...items,
-                  { item: '', category: '', qty: 1, rate: 0, gstRate: 5, discount: 0 },
-                ])
-              }
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Another Purchase Line
-            </button>
+            <div className="bg-white border-t border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setItems([
+                    ...items,
+                    { item: '', category: '', qty: 1, rate: 0, gstRate: 5, discount: 0 },
+                  ])
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-blue-700 transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Another Purchase Line
+              </button>
+              <span className="text-[11px] text-slate-500">
+                All wholesale purchases are recorded under Bank Book
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
             >
               {saving ? 'Saving...' : editingId ? 'Update Purchase Invoice' : 'Save Purchase Stock'}
             </button>
@@ -280,7 +323,7 @@ export const PurchasesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={resetForm}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold cursor-pointer"
+                className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer"
               >
                 Cancel Edit
               </button>
@@ -290,35 +333,37 @@ export const PurchasesPage: React.FC = () => {
       </div>
 
       {/* Purchase Register */}
-      <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-3">
-          <h3 className="text-base font-bold text-slate-900">
-            Purchase Register (Live MRP & Our Price)
-          </h3>
-          <span className="text-xs text-slate-500">
-            Click Edit to update supplier, date, items, qty, rate, or GST
-          </span>
+      <div className="ui-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Purchase Register (Live MRP & Our Price)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Click Edit on any row to update supplier, date, items, qty, rate, or GST
+            </p>
+          </div>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-xs">
-            <thead className="bg-[#F8FAFC] text-slate-600">
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
               <tr>
-                <th className="p-2 text-center bg-amber-100">Sr</th>
-                <th className="p-2 text-left">Date</th>
-                <th className="p-2 text-left">Supplier</th>
-                <th className="p-2 text-left">Inv No</th>
-                <th className="p-2 text-left">Item</th>
-                <th className="p-2 text-left">Category</th>
-                <th className="p-2 text-right">Qty</th>
-                <th className="p-2 text-right">Rate</th>
-                <th className="p-2 text-right">GST%</th>
-                <th className="p-2 text-right">Disc</th>
-                <th className="p-2 text-right">Total Cost</th>
-                <th className="p-2 text-right">Landed</th>
-                <th className="p-2 text-right bg-amber-50">MRP</th>
-                <th className="p-2 text-right bg-emerald-50">Our Price</th>
-                <th className="p-2 text-left">Actions</th>
+                <th className="text-center bg-slate-100/90">Sr</th>
+                <th className="text-left">Date</th>
+                <th className="text-left">Supplier</th>
+                <th className="text-left">Inv No</th>
+                <th className="text-left">Item</th>
+                <th className="text-left">Category</th>
+                <th className="text-right">Qty</th>
+                <th className="text-right">Rate</th>
+                <th className="text-right">GST%</th>
+                <th className="text-right">Disc</th>
+                <th className="text-right">Total Cost</th>
+                <th className="text-right">Landed</th>
+                <th className="text-right bg-amber-50/80 text-amber-900">MRP</th>
+                <th className="text-right bg-emerald-50/80 text-emerald-900">Our Price</th>
+                <th className="text-left">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -348,29 +393,32 @@ export const PurchasesPage: React.FC = () => {
                   );
 
                   return (
-                    <tr
-                      key={`${p.id || pIdx}-${piIdx}`}
-                      className="border-t border-slate-100 hover:bg-slate-50"
-                    >
-                      <td className="p-2 text-center font-bold bg-amber-50">{srNo}</td>
-                      <td className="p-2 whitespace-nowrap">{fmtDate(p.date)}</td>
-                      <td className="p-2">{p.supplier}</td>
-                      <td className="p-2 font-semibold">{p.invoiceNo}</td>
-                      <td className="p-2 font-bold">{pi.item}</td>
-                      <td className="p-2">{pi.category}</td>
-                      <td className="p-2 text-right">{pi.qty}</td>
-                      <td className="p-2 text-right">{fmt(pi.rate)}</td>
-                      <td className="p-2 text-right">{pi.gstRate}%</td>
-                      <td className="p-2 text-right">{fmt(disc)}</td>
-                      <td className="p-2 text-right font-bold">{fmt(totalCost)}</td>
-                      <td className="p-2 text-right">{fmt(unitLanded)}</td>
-                      <td className="p-2 text-right font-bold bg-amber-50">{fmt(mrpVal)}</td>
-                      <td className="p-2 text-right font-bold bg-emerald-50">{fmt(bestVal)}</td>
-                      <td className="p-2 whitespace-nowrap space-x-1">
+                    <tr key={`${p.id || pIdx}-${piIdx}`}>
+                      <td className="text-center font-mono-code font-bold text-slate-500 bg-slate-50/60">
+                        {srNo}
+                      </td>
+                      <td className="whitespace-nowrap text-slate-600">{fmtDate(p.date)}</td>
+                      <td className="font-medium text-slate-800">{p.supplier}</td>
+                      <td className="font-mono-code font-semibold text-slate-700">{p.invoiceNo}</td>
+                      <td className="font-bold text-slate-900">{pi.item}</td>
+                      <td className="text-slate-600">{pi.category}</td>
+                      <td className="text-right font-semibold">{pi.qty}</td>
+                      <td className="text-right">{fmt(pi.rate)}</td>
+                      <td className="text-right text-slate-500">{pi.gstRate}%</td>
+                      <td className="text-right text-slate-500">{fmt(disc)}</td>
+                      <td className="text-right font-bold text-slate-900">{fmt(totalCost)}</td>
+                      <td className="text-right text-slate-700">{fmt(unitLanded)}</td>
+                      <td className="text-right font-bold bg-amber-50/50 text-amber-950">
+                        {fmt(mrpVal)}
+                      </td>
+                      <td className="text-right font-extrabold bg-emerald-50/50 text-emerald-800">
+                        {fmt(bestVal)}
+                      </td>
+                      <td className="whitespace-nowrap space-x-1">
                         <button
                           type="button"
                           onClick={() => startEdit(p)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 bg-blue-50 text-blue-700 font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 font-semibold cursor-pointer"
                         >
                           <Edit2 className="w-3 h-3" /> Edit
                         </button>
@@ -381,7 +429,8 @@ export const PurchasesPage: React.FC = () => {
                               void deletePurchase(p, pIdx);
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-200 bg-rose-50 text-rose-700 font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1 p-1.5 rounded-md border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer"
+                          title="Delete Purchase Invoice"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>

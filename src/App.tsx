@@ -21,6 +21,7 @@ import { FormulasPage } from './pages/FormulasPage';
 const AppShell: React.FC = () => {
   const { isCloudMode, user, authLoading, loading } = useBilling();
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [bypassLogin, setBypassLogin] = useState(true);
 
   if (authLoading) {
     return (
@@ -30,8 +31,8 @@ const AppShell: React.FC = () => {
     );
   }
 
-  if (isCloudMode && !user) {
-    return <LoginPage />;
+  if (isCloudMode && !user && !bypassLogin) {
+    return <LoginPage onSkipLogin={() => setBypassLogin(true)} />;
   }
 
   if (loading) {

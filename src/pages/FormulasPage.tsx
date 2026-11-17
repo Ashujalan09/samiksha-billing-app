@@ -1,4 +1,5 @@
 import React from 'react';
+import { BookOpen } from 'lucide-react';
 
 const CARDS = [
   {
@@ -34,27 +35,34 @@ const CARDS = [
 ];
 
 export const FormulasPage: React.FC = () => (
-  <div className="space-y-3">
-    <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200">
-      <h3 className="text-base font-bold text-slate-900">
-        Formulas & Business Rules Reference
-      </h3>
-      <p className="text-xs text-slate-500 mt-1">
-        All formulas are applied automatically across Purchases, Stock & Prices, Billing, and Loan
-        Register.
-      </p>
-    </div>
-    {CARDS.map((c) => (
-      <div
-        key={c.title}
-        className="bg-white rounded-xl p-4 shadow-xs border border-slate-200 space-y-1.5"
-      >
-        <h4 className="font-bold text-sm text-slate-900">{c.title}</h4>
-        <div className="inline-block bg-slate-100 px-2.5 py-1 rounded text-xs font-bold text-slate-900">
-          {c.code}
-        </div>
-        <p className="text-xs text-slate-600 leading-relaxed">{c.body}</p>
+  <div className="space-y-4">
+    <div className="ui-card p-5 flex items-center gap-3">
+      <div className="w-9 h-9 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center shrink-0">
+        <BookOpen className="w-4 h-4" />
       </div>
-    ))}
+      <div>
+        <h3 className="text-base font-bold text-slate-900">
+          Formulas & Business Rules Reference
+        </h3>
+        <p className="text-xs text-slate-500">
+          All pricing and accounting formulas are applied automatically across Purchases, Stock &
+          Prices, Billing, and Loan Ledgers.
+        </p>
+      </div>
+    </div>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {CARDS.map((c) => (
+        <div key={c.title} className="ui-card p-5 space-y-2.5 flex flex-col justify-between">
+          <div className="space-y-2">
+            <h4 className="font-bold text-sm text-slate-900">{c.title}</h4>
+            <div className="inline-block bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-mono-code font-bold text-blue-800">
+              {c.code}
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">{c.body}</p>
+          </div>
+        </div>
+      ))}
+    </div>
   </div>
 );

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Printer, Trash2, Edit2, Plus } from 'lucide-react';
+import { Edit2, Plus, Printer, Receipt, Search, Trash2, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate, parseBillNum } from '../core/formatters';
 import type { SaleItem, SaleRecord } from '../types/billing';
@@ -40,6 +40,8 @@ export const SalesBillingPage: React.FC = () => {
 
   const subtotal = items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.price || 0), 0);
   const autoNet = Math.max(0, subtotal - Number(discount || 0));
+  const currentReceived = receivedTouched ? received : autoNet;
+  const currentDue = Math.max(0, autoNet - Number(currentReceived || 0));
 
   const updateItems = (next: SaleItem[], nextDisc = discount) => {
     setItems(next);
@@ -142,50 +144,63 @@ export const SalesBillingPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
-          <h3 className="text-base font-bold text-slate-900">
-            {editingId ? `✏️ Editing Sales Bill: ${billNo}` : 'New Sales Entry (Auto-Pickup Item & Our Price)'}
-          </h3>
-          <span className="text-xs text-slate-500">
-            Select item name to auto-fill category and current selling price
+      {/* Invoice Builder Card */}
+      <div className="ui-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/80 border-b border-slate-200 px-5 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center">
+              <Receipt className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+                {editingId ? `Editing Sales Bill: ${billNo}` : 'New Sales Invoice'}
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Select an item from stock to auto-fill category and current selling price (Our Price)
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs font-mono-code font-bold text-blue-700">
+            {billNo || nextBillNo}
           </span>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <form onSubmit={handleSubmit} className="p-5 space-y-5">
+          {/* Customer & Invoice Header Fields */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+              <label className="ui-label">Invoice Date</label>
               <input
                 type="date"
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Bill No</label>
+              <label className="ui-label">Bill No</label>
               <input
                 type="text"
                 required
                 value={billNo}
                 onChange={(e) => setBillNo(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input font-mono-code font-semibold"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Customer Name</label>
+              <label className="ui-label">Customer Name</label>
               <input
                 type="text"
                 required
                 list="custList"
+                placeholder="Walk-in or repeat customer"
                 value={customer}
                 onChange={(e) => {
                   setCustomer(e.target.value);
                   if (custMap[e.target.value]) setMobile(custMap[e.target.value]);
                 }}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               />
               <datalist id="custList">
                 {Object.keys(custMap).map((c) => (
@@ -194,21 +209,21 @@ export const SalesBillingPage: React.FC = () => {
               </datalist>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Mobile No</label>
+              <label className="ui-label">Mobile Number</label>
               <input
                 type="text"
-                placeholder="10-digit mobile"
+                placeholder="10-digit WhatsApp no."
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input font-mono-code"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
+              <label className="ui-label">Payment Mode</label>
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                className="ui-input"
               >
                 <option value="Cash">Cash — Bank Book</option>
                 <option value="Online">Online / UPI — Bank Book</option>
@@ -217,104 +232,139 @@ export const SalesBillingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-2">
-            <div className="text-xs font-bold text-slate-900">Bill Items</div>
-            {items.map((it, idx) => (
-              <div
-                key={idx}
-                className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center"
-              >
-                <div className="sm:col-span-5">
-                  <input
-                    type="text"
-                    placeholder="Item Name"
-                    list="stockItemList"
-                    required
-                    value={it.item}
-                    onChange={(e) => handleItemNameChange(idx, e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                  />
-                  {it.item.trim() && stockMap[it.item.trim()] && (
-                    <div
-                      className={`text-[10px] font-semibold mt-0.5 px-1 ${
-                        stockMap[it.item.trim()].inStock <= 2
-                          ? 'text-rose-700'
-                          : 'text-emerald-700'
-                      }`}
-                    >
-                      In stock: {stockMap[it.item.trim()].inStock} pcs · MRP{' '}
-                      {fmt(stockMap[it.item.trim()].mrp)}
+          {/* Line Items Table */}
+          <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50">
+            <div className="hidden sm:grid sm:grid-cols-12 gap-2.5 bg-slate-100/80 border-b border-slate-200 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="col-span-5">Item Details</div>
+              <div className="col-span-2">Category</div>
+              <div className="col-span-1 text-right">Qty</div>
+              <div className="col-span-2 text-right">Selling Rate (₹)</div>
+              <div className="col-span-1 text-right">Amount</div>
+              <div className="col-span-1 text-center" />
+            </div>
+
+            <div className="divide-y divide-slate-200/70 p-3 space-y-2.5 sm:space-y-0">
+              {items.map((it, idx) => {
+                const lineTotal = Number(it.qty || 0) * Number(it.price || 0);
+                const stockInfo = it.item.trim() ? stockMap[it.item.trim()] : undefined;
+
+                return (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-start sm:items-center pt-2.5 first:pt-0"
+                  >
+                    <div className="sm:col-span-5">
+                      <input
+                        type="text"
+                        placeholder="Type or select item name..."
+                        list="stockItemList"
+                        required
+                        value={it.item}
+                        onChange={(e) => handleItemNameChange(idx, e.target.value)}
+                        className="ui-input"
+                      />
+                      {stockInfo && (
+                        <div className="flex items-center gap-2 mt-1 px-1 text-[11px]">
+                          <span
+                            className={`font-semibold ${
+                              stockInfo.inStock <= 2 ? 'text-rose-700' : 'text-emerald-700'
+                            }`}
+                          >
+                            Stock: {stockInfo.inStock} pcs
+                          </span>
+                          <span className="text-slate-300">•</span>
+                          <span className="text-slate-500">
+                            MRP: <strong className="text-slate-700">{fmt(stockInfo.mrp)}</strong>
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  placeholder="Category"
-                  required
-                  value={it.category}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], category: e.target.value };
-                    setItems(next);
-                  }}
-                  className="sm:col-span-3 px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="Qty"
-                  required
-                  value={it.qty}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], qty: Number(e.target.value || 0) };
-                    updateItems(next);
-                  }}
-                  className="sm:col-span-1 px-2 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="Rate (₹)"
-                  required
-                  value={it.price}
-                  onChange={(e) => {
-                    const next = [...items];
-                    next[idx] = { ...next[idx], price: Number(e.target.value || 0) };
-                    updateItems(next);
-                  }}
-                  className="sm:col-span-2 px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => updateItems(items.filter((_, i) => i !== idx))}
-                  className="sm:col-span-1 px-2 py-1.5 rounded-lg bg-rose-100 text-rose-800 text-xs font-bold cursor-pointer"
-                >
-                  ×
-                </button>
-              </div>
-            ))}
+                    <div className="sm:col-span-2">
+                      <input
+                        type="text"
+                        placeholder="Category"
+                        required
+                        value={it.category}
+                        onChange={(e) => {
+                          const next = [...items];
+                          next[idx] = { ...next[idx], category: e.target.value };
+                          setItems(next);
+                        }}
+                        className="ui-input"
+                      />
+                    </div>
+                    <div className="sm:col-span-1">
+                      <input
+                        type="number"
+                        min={1}
+                        placeholder="Qty"
+                        required
+                        value={it.qty}
+                        onChange={(e) => {
+                          const next = [...items];
+                          next[idx] = { ...next[idx], qty: Number(e.target.value || 0) };
+                          updateItems(next);
+                        }}
+                        className="ui-input text-right tabular-nums"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="Rate (₹)"
+                        required
+                        value={it.price}
+                        onChange={(e) => {
+                          const next = [...items];
+                          next[idx] = { ...next[idx], price: Number(e.target.value || 0) };
+                          updateItems(next);
+                        }}
+                        className="ui-input text-right font-semibold tabular-nums"
+                      />
+                    </div>
+                    <div className="sm:col-span-1 text-right text-xs font-bold text-slate-800 tabular-nums px-1">
+                      {fmt(lineTotal)}
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end sm:justify-center">
+                      <button
+                        type="button"
+                        disabled={items.length === 1}
+                        onClick={() => updateItems(items.filter((_, i) => i !== idx))}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-30 transition cursor-pointer"
+                        title="Remove line"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
             <datalist id="stockItemList">
               {stockItems.map((st) => (
                 <option key={st.item} value={st.item} />
               ))}
             </datalist>
-            <button
-              type="button"
-              onClick={() =>
-                updateItems([...items, { item: '', category: '', qty: 1, price: 0 }])
-              }
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Another Item Line
-            </button>
+
+            <div className="bg-white border-t border-slate-200 px-3.5 py-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  updateItems([...items, { item: '', category: '', qty: 1, price: 0 }])
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-blue-700 transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Another Item Line
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-100 p-3 rounded-lg">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Total Discount (₹)
-              </label>
+          {/* Settlement & Summary Footer */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-slate-50/90 border border-slate-200/90 p-4 rounded-xl">
+            <div className="lg:col-span-4">
+              <label className="ui-label">Bill Discount (₹)</label>
               <input
                 type="number"
                 step="0.01"
@@ -324,44 +374,55 @@ export const SalesBillingPage: React.FC = () => {
                   setDiscount(d);
                   if (!receivedTouched) setReceived(Math.max(0, subtotal - d));
                 }}
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                className="ui-input tabular-nums"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Total Received (₹)
-              </label>
+            <div className="lg:col-span-4">
+              <label className="ui-label">Amount Received Now (₹)</label>
               <input
                 type="number"
                 step="0.01"
                 required
-                value={receivedTouched ? received : autoNet}
+                value={currentReceived}
                 onChange={(e) => {
                   setReceivedTouched(true);
                   setReceived(Number(e.target.value || 0));
                 }}
-                className="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+                className="ui-input font-bold text-emerald-700 tabular-nums"
               />
             </div>
-            <div className="flex flex-col justify-center text-right pr-2">
-              <span className="text-xs text-slate-500">Net Bill Amount</span>
-              <span className="text-xl font-black text-slate-900">{fmt(autoNet)}</span>
+            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col justify-between items-end gap-1 lg:text-right border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-200">
+              <div className="text-xs text-slate-500 space-x-3 tabular-nums">
+                <span>Subtotal: {fmt(subtotal)}</span>
+                {currentDue > 0.01 && (
+                  <span className="text-rose-700 font-bold">Due: {fmt(currentDue)}</span>
+                )}
+              </div>
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-2">
+                  Net Bill Amount
+                </span>
+                <span className="text-2xl font-black text-slate-900 tabular-nums">
+                  {fmt(autoNet)}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
             >
+              <Printer className="w-4 h-4" />
               {saving ? 'Saving...' : editingId ? 'Update Sales Bill' : 'Save & Print Bill'}
             </button>
             {editingId && (
               <button
                 type="button"
                 onClick={resetForm}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold cursor-pointer"
+                className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer"
               >
                 Cancel Edit
               </button>
@@ -371,113 +432,131 @@ export const SalesBillingPage: React.FC = () => {
       </div>
 
       {/* Sales Register */}
-      <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
-          <h3 className="text-base font-bold text-slate-900">Sales Register</h3>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search bill, customer, item..."
-            className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg w-64"
-          />
+      <div className="ui-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Sales Register</h3>
+            <p className="text-xs text-slate-500">
+              {filteredSales.length} of {db.sales.length} retail invoices shown
+            </p>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search bill no, customer, item..."
+              className="ui-input pl-9"
+            />
+          </div>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-xs">
-            <thead className="bg-[#F8FAFC] text-slate-600">
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
               <tr>
-                <th className="p-2.5 text-left">Date</th>
-                <th className="p-2.5 text-left">Bill No</th>
-                <th className="p-2.5 text-left">Customer</th>
-                <th className="p-2.5 text-left">Mobile</th>
-                <th className="p-2.5 text-left">Items Included</th>
-                <th className="p-2.5 text-right">Qty</th>
-                <th className="p-2.5 text-right">Net Total</th>
-                <th className="p-2.5 text-right">Received</th>
-                <th className="p-2.5 text-right">Pending</th>
-                <th className="p-2.5 text-left">Status</th>
-                <th className="p-2.5 text-left">Mode</th>
-                <th className="p-2.5 text-left">Actions</th>
+                <th className="text-left">Date</th>
+                <th className="text-left">Bill No</th>
+                <th className="text-left">Customer</th>
+                <th className="text-left">Mobile</th>
+                <th className="text-left">Items Included</th>
+                <th className="text-right">Qty</th>
+                <th className="text-right">Net Total</th>
+                <th className="text-right">Received</th>
+                <th className="text-right">Pending</th>
+                <th className="text-left">Status</th>
+                <th className="text-left">Mode</th>
+                <th className="text-left">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredSales.map((s, idx) => {
-                const totQty = (s.items || []).reduce((a, i) => a + Number(i.qty || 0), 0);
-                const sub = (s.items || []).reduce(
-                  (a, i) => a + Number(i.qty || 0) * Number(i.price || 0),
-                  0
-                );
-                const net = sub - Number(s.discount || 0);
-                const rec = Number(s.received || 0);
-                const due = Math.max(0, net - rec);
-                const status =
-                  due <= 0.01 ? 'Paid' : rec > 0 ? 'Partial' : 'Unpaid';
-                return (
-                  <tr key={s.id || s.billNo} className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="p-2.5 whitespace-nowrap">{fmtDate(s.date)}</td>
-                    <td className="p-2.5 font-bold whitespace-nowrap">{s.billNo}</td>
-                    <td className="p-2.5">{s.customer}</td>
-                    <td className="p-2.5">{s.mobile || '-'}</td>
-                    <td className="p-2.5">
-                      {(s.items || []).map((i) => `${i.item} (${i.qty}x)`).join(', ')}
-                    </td>
-                    <td className="p-2.5 text-right">{totQty}</td>
-                    <td className="p-2.5 text-right font-bold">{fmt(net)}</td>
-                    <td className="p-2.5 text-right">{fmt(s.received)}</td>
-                    <td
-                      className={`p-2.5 text-right font-bold ${
-                        due > 0 ? 'text-rose-700' : 'text-emerald-700'
-                      }`}
-                    >
-                      {fmt(due)}
-                    </td>
-                    <td className="p-2.5">
-                      <span
-                        className={`px-2 py-0.5 rounded-full font-bold ${
-                          status === 'Paid'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : status === 'Partial'
-                            ? 'bg-amber-50 text-amber-800'
-                            : 'bg-rose-50 text-rose-700'
+              {filteredSales.length === 0 ? (
+                <tr>
+                  <td colSpan={12} className="p-8 text-center text-slate-500">
+                    No sales bills match your search.
+                  </td>
+                </tr>
+              ) : (
+                filteredSales.map((s, idx) => {
+                  const totQty = (s.items || []).reduce((a, i) => a + Number(i.qty || 0), 0);
+                  const sub = (s.items || []).reduce(
+                    (a, i) => a + Number(i.qty || 0) * Number(i.price || 0),
+                    0
+                  );
+                  const net = sub - Number(s.discount || 0);
+                  const rec = Number(s.received || 0);
+                  const due = Math.max(0, net - rec);
+                  const status = due <= 0.01 ? 'Paid' : rec > 0 ? 'Partial' : 'Unpaid';
+                  return (
+                    <tr key={s.id || s.billNo}>
+                      <td className="whitespace-nowrap text-slate-600">{fmtDate(s.date)}</td>
+                      <td className="font-mono-code font-bold text-slate-900 whitespace-nowrap">
+                        {s.billNo}
+                      </td>
+                      <td className="font-semibold text-slate-900">{s.customer}</td>
+                      <td className="font-mono-code text-slate-500">{s.mobile || '-'}</td>
+                      <td className="max-w-xs text-slate-600">
+                        {(s.items || []).map((i) => `${i.item} (${i.qty}x)`).join(', ')}
+                      </td>
+                      <td className="text-right font-semibold">{totQty}</td>
+                      <td className="text-right font-bold text-slate-900">{fmt(net)}</td>
+                      <td className="text-right text-slate-700">{fmt(s.received)}</td>
+                      <td
+                        className={`text-right font-bold ${
+                          due > 0.01 ? 'text-rose-700' : 'text-emerald-700'
                         }`}
                       >
-                        {status}
-                      </span>
-                    </td>
-                    <td className="p-2.5">
-                      <span className="px-2 py-0.5 rounded-full bg-slate-100 font-semibold">
-                        {s.mode}
-                      </span>
-                    </td>
-                    <td className="p-2.5 whitespace-nowrap space-x-1">
-                      <button
-                        type="button"
-                        onClick={() => setInvoiceToPrint({ sale: s, quarter: true })}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold cursor-pointer"
-                      >
-                        <Printer className="w-3 h-3" /> Bill
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => startEdit(s)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-blue-200 text-blue-700 bg-blue-50 font-semibold cursor-pointer"
-                      >
-                        <Edit2 className="w-3 h-3" /> Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (confirm(`Delete bill ${s.billNo}?`)) void deleteSale(s, idx);
-                        }}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-200 text-rose-700 bg-rose-50 font-semibold cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                        {fmt(due)}
+                      </td>
+                      <td>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                            status === 'Paid'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : status === 'Partial'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                          {s.mode}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap space-x-1">
+                        <button
+                          type="button"
+                          onClick={() => setInvoiceToPrint({ sale: s, quarter: true })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold cursor-pointer"
+                        >
+                          <Printer className="w-3 h-3 text-slate-500" /> Bill
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEdit(s)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-blue-200 text-blue-700 bg-blue-50/70 hover:bg-blue-100 font-semibold cursor-pointer"
+                        >
+                          <Edit2 className="w-3 h-3" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (confirm(`Delete bill ${s.billNo}?`)) void deleteSale(s, idx);
+                          }}
+                          className="inline-flex items-center gap-1 p-1.5 rounded-md border border-rose-200 text-rose-700 bg-rose-50/70 hover:bg-rose-100 font-semibold cursor-pointer"
+                          title="Delete Bill"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

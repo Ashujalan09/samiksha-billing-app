@@ -1,4 +1,5 @@
 import React from 'react';
+import { ArrowRight, CheckCircle2, Clock } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate } from '../core/formatters';
 import { getSaleNetAmount, getSalePendingAmount } from '../core/ledger';
@@ -28,74 +29,99 @@ export const ReceivablesPage: React.FC<{ onGoToSales: () => void }> = ({ onGoToS
   const totalPending = pendings.reduce((s, p) => s + p.due, 0);
 
   return (
-    <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <h3 className="text-base font-bold text-slate-900">
-          Pending Market Receivables (Customer-wise Outstanding Bills)
-        </h3>
-        <span className="text-xs font-bold text-rose-700">
-          Reminds you of pending payments in the market
-        </span>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-4">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 tabular-nums">
+        <div className="ui-card border-t-3 border-t-rose-500 p-4">
           <div className="text-xs font-semibold text-slate-500">Total Market Receivables</div>
-          <div className="text-2xl font-extrabold text-rose-700">{fmt(totalPending)}</div>
+          <div className="text-2xl font-extrabold text-rose-700 mt-1">{fmt(totalPending)}</div>
+          <div className="text-[11px] text-slate-500 mt-1">
+            Outstanding balance to be collected from customers
+          </div>
         </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-blue-600 p-4">
-          <div className="text-xs font-semibold text-slate-500">Total Pending Bills Count</div>
-          <div className="text-2xl font-extrabold text-slate-900">{pendings.length} Bills</div>
+        <div className="ui-card border-t-3 border-t-blue-600 p-4">
+          <div className="text-xs font-semibold text-slate-500">Pending Bills Count</div>
+          <div className="text-2xl font-extrabold text-slate-900 mt-1">
+            {pendings.length} {pendings.length === 1 ? 'Bill' : 'Bills'}
+          </div>
+          <div className="text-[11px] text-slate-500 mt-1">
+            Update received amount in Sales Register when customer pays
+          </div>
         </div>
       </div>
 
-      <div className="overflow-x-auto border border-slate-200 rounded-lg">
-        <table className="w-full text-xs">
-          <thead className="bg-[#F8FAFC] text-slate-600">
-            <tr>
-              <th className="p-2.5 text-left">Date</th>
-              <th className="p-2.5 text-left">Bill No</th>
-              <th className="p-2.5 text-left">Customer Name</th>
-              <th className="p-2.5 text-left">Mobile</th>
-              <th className="p-2.5 text-right">Net Bill Amount</th>
-              <th className="p-2.5 text-right">Received</th>
-              <th className="p-2.5 text-right">Pending Receivable</th>
-              <th className="p-2.5 text-left">Pending Since</th>
-              <th className="p-2.5 text-left">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pendings.length === 0 ? (
+      <div className="ui-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+              <Clock className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Pending Market Receivables (Customer-wise Outstanding Bills)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Tracks unpaid and partially paid retail bills by aging duration
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
               <tr>
-                <td colSpan={9} className="p-6 text-center text-emerald-700 font-bold">
-                  🎉 No pending market receivables. All bills are fully paid!
-                </td>
+                <th className="text-left">Date</th>
+                <th className="text-left">Bill No</th>
+                <th className="text-left">Customer Name</th>
+                <th className="text-left">Mobile</th>
+                <th className="text-right">Net Bill Amount</th>
+                <th className="text-right">Received</th>
+                <th className="text-right">Pending Receivable</th>
+                <th className="text-left">Pending Since</th>
+                <th className="text-left">Action</th>
               </tr>
-            ) : (
-              pendings.map((p) => (
-                <tr key={p.sale.billNo} className="border-t border-slate-100 hover:bg-slate-50">
-                  <td className="p-2.5">{fmtDate(p.sale.date)}</td>
-                  <td className="p-2.5 font-bold">{p.sale.billNo}</td>
-                  <td className="p-2.5 font-semibold">{p.sale.customer}</td>
-                  <td className="p-2.5">{p.sale.mobile || '-'}</td>
-                  <td className="p-2.5 text-right">{fmt(p.net)}</td>
-                  <td className="p-2.5 text-right">{fmt(p.sale.received)}</td>
-                  <td className="p-2.5 text-right font-extrabold text-rose-700">{fmt(p.due)}</td>
-                  <td className="p-2.5 font-semibold text-slate-600">⏰ {p.since}</td>
-                  <td className="p-2.5">
-                    <button
-                      type="button"
-                      onClick={onGoToSales}
-                      className="px-2.5 py-1 rounded border border-blue-200 text-blue-700 bg-blue-50 font-semibold cursor-pointer"
-                    >
-                      Go to Sales
-                    </button>
+            </thead>
+            <tbody>
+              {pendings.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="p-8 text-center">
+                    <div className="inline-flex items-center gap-2 text-emerald-700 font-bold text-xs">
+                      <CheckCircle2 className="w-4 h-4" />
+                      All customer bills are settled. Zero pending market receivables.
+                    </div>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                pendings.map((p) => (
+                  <tr key={p.sale.billNo}>
+                    <td className="whitespace-nowrap text-slate-600">{fmtDate(p.sale.date)}</td>
+                    <td className="font-mono-code font-bold text-slate-900">{p.sale.billNo}</td>
+                    <td className="font-semibold text-slate-900">{p.sale.customer}</td>
+                    <td className="font-mono-code text-slate-600">{p.sale.mobile || '-'}</td>
+                    <td className="text-right font-medium">{fmt(p.net)}</td>
+                    <td className="text-right text-slate-600">{fmt(p.sale.received)}</td>
+                    <td className="text-right font-extrabold text-rose-700">{fmt(p.due)}</td>
+                    <td>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold">
+                        <Clock className="w-3 h-3 text-amber-700" />
+                        {p.since}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={onGoToSales}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-blue-200 text-blue-700 bg-blue-50/70 hover:bg-blue-100 font-semibold cursor-pointer"
+                      >
+                        Go to Sales <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

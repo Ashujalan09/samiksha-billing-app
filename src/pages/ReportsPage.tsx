@@ -1,5 +1,5 @@
 import React from 'react';
-import { Printer } from 'lucide-react';
+import { FileSpreadsheet, Printer } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate } from '../core/formatters';
 import { getPurchaseTotal, getSaleNetAmount, getSalePendingAmount } from '../core/ledger';
@@ -50,99 +50,113 @@ export const ReportsPage: React.FC = () => {
   const asOfDate = fmtDate(new Date().toISOString().split('T')[0]);
 
   return (
-    <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200 space-y-5">
-      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 className="text-base font-bold text-slate-900">CA & Tax Registers</h3>
+    <div className="ui-card p-5 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center">
+            <FileSpreadsheet className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">CA & Tax Registers</h3>
+            <p className="text-xs text-slate-500">
+              GST turnover summary and provisional balance sheet for ITR working
+            </p>
+          </div>
+        </div>
         <button
           type="button"
           onClick={() => window.print()}
-          className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer"
+          className="no-print inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#161D2E] hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
         >
           <Printer className="w-3.5 h-3.5" /> Print CA Tax Report
         </button>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5">
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-blue-600 p-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 tabular-nums">
+        <div className="rounded-xl border border-slate-200 border-t-3 border-t-blue-600 bg-slate-50/40 p-4">
           <div className="text-xs font-semibold text-slate-500">Total Sales Turnover</div>
-          <div className="text-xl font-bold">{fmt(totalSales)}</div>
+          <div className="text-xl font-extrabold text-slate-900 mt-1">{fmt(totalSales)}</div>
         </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-blue-600 p-4">
+        <div className="rounded-xl border border-slate-200 border-t-3 border-t-emerald-600 bg-slate-50/40 p-4">
           <div className="text-xs font-semibold text-slate-500">Total Collections Received</div>
-          <div className="text-xl font-bold">{fmt(totalReceived)}</div>
+          <div className="text-xl font-extrabold text-emerald-700 mt-1">{fmt(totalReceived)}</div>
         </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-4">
+        <div className="rounded-xl border border-slate-200 border-t-3 border-t-rose-500 bg-slate-50/40 p-4">
           <div className="text-xs font-semibold text-slate-500">Pending Balance Receivable</div>
-          <div className="text-xl font-bold text-rose-700">{fmt(totalReceivable)}</div>
+          <div className="text-xl font-extrabold text-rose-700 mt-1">{fmt(totalReceivable)}</div>
         </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-4">
+        <div className="rounded-xl border border-slate-200 border-t-3 border-t-indigo-600 bg-slate-50/40 p-4">
           <div className="text-xs font-semibold text-slate-500">Total Purchases (GST Landed)</div>
-          <div className="text-xl font-bold">{fmt(totalPurchaseCost)}</div>
+          <div className="text-xl font-extrabold text-slate-900 mt-1">{fmt(totalPurchaseCost)}</div>
         </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-4">
+        <div className="rounded-xl border border-slate-200 border-t-3 border-t-amber-500 bg-slate-50/40 p-4">
           <div className="text-xs font-semibold text-slate-500">Input GST Credit Claimable</div>
-          <div className="text-xl font-bold">{fmt(totalInputGst)}</div>
+          <div className="text-xl font-extrabold text-slate-900 mt-1">{fmt(totalInputGst)}</div>
         </div>
-        <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-4">
+        <div className="rounded-xl border border-slate-200 border-t-3 border-t-rose-500 bg-slate-50/40 p-4">
           <div className="text-xs font-semibold text-slate-500">Total Operating Expenses</div>
-          <div className="text-xl font-bold">{fmt(totalExpenses)}</div>
+          <div className="text-xl font-extrabold text-slate-900 mt-1">{fmt(totalExpenses)}</div>
         </div>
       </div>
 
-      <div className="border border-slate-300 rounded-xl p-5 space-y-3">
+      <div className="border border-slate-200 rounded-xl p-5 space-y-3.5 bg-slate-50/30">
         <div className="flex flex-wrap justify-between items-center">
-          <h4 className="font-bold text-slate-900">Provisional Balance Sheet – ITR Working</h4>
-          <span className="text-xs font-bold">As on {asOfDate}</span>
+          <h4 className="font-bold text-slate-900 text-sm">
+            Provisional Balance Sheet — ITR Working
+          </h4>
+          <span className="px-2.5 py-1 rounded-md bg-white border border-slate-200 text-xs font-mono-code font-bold text-slate-700">
+            As on {asOfDate}
+          </span>
         </div>
-        <div className="overflow-x-auto border border-slate-200 rounded-lg">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-100">
+        <div className="ui-table-wrap">
+          <table className="ui-table">
+            <thead>
               <tr>
-                <th className="p-2.5 text-left" colSpan={2}>
+                <th className="text-left" colSpan={2}>
                   Assets
                 </th>
-                <th className="p-2.5 text-left" colSpan={2}>
+                <th className="text-left border-l border-slate-200" colSpan={2}>
                   Liabilities & Capital
                 </th>
               </tr>
             </thead>
             <tbody>
-              <tr className="border-t border-slate-100">
-                <td className="p-2.5">Cash / Bank / UPI – Net Recorded Balance</td>
-                <td className="p-2.5 text-right font-semibold">{fmt(cashBankAsset)}</td>
-                <td className="p-2.5">Bank Overdraft (if any)</td>
-                <td className="p-2.5 text-right font-semibold">{fmt(bankOverdraft)}</td>
+              <tr>
+                <td>Cash / Bank / UPI – Net Recorded Balance</td>
+                <td className="text-right font-semibold">{fmt(cashBankAsset)}</td>
+                <td className="border-l border-slate-100">Bank Overdraft (if any)</td>
+                <td className="text-right font-semibold">{fmt(bankOverdraft)}</td>
               </tr>
-              <tr className="border-t border-slate-100">
-                <td className="p-2.5">Closing Inventory at Weighted Avg Landed Cost</td>
-                <td className="p-2.5 text-right font-semibold">
-                  {fmt(stockTotals.totalPurchaseValue)}
+              <tr>
+                <td>Closing Inventory at Weighted Avg Landed Cost</td>
+                <td className="text-right font-semibold">{fmt(stockTotals.totalPurchaseValue)}</td>
+                <td className="border-l border-slate-100">Trade Payables / Other Liabilities</td>
+                <td className="text-right text-slate-400">Not recorded</td>
+              </tr>
+              <tr>
+                <td>Trade Receivables</td>
+                <td className="text-right font-semibold">{fmt(totalReceivable)}</td>
+                <td className="border-l border-slate-100">
+                  Provisional Capital / Balancing Figure*
                 </td>
-                <td className="p-2.5">Trade Payables / Other Liabilities</td>
-                <td className="p-2.5 text-right text-slate-500">Not recorded</td>
+                <td className="text-right font-semibold">{fmt(provisionalCapital)}</td>
               </tr>
-              <tr className="border-t border-slate-100">
-                <td className="p-2.5">Trade Receivables</td>
-                <td className="p-2.5 text-right font-semibold">{fmt(totalReceivable)}</td>
-                <td className="p-2.5">Provisional Capital / Balancing Figure*</td>
-                <td className="p-2.5 text-right font-semibold">{fmt(provisionalCapital)}</td>
+              <tr>
+                <td>Deposits & Advances Recoverable</td>
+                <td className="text-right font-semibold">{fmt(depositsAdvances)}</td>
+                <td className="border-l border-slate-100" />
+                <td />
               </tr>
-              <tr className="border-t border-slate-100">
-                <td className="p-2.5">Deposits & Advances Recoverable</td>
-                <td className="p-2.5 text-right font-semibold">{fmt(depositsAdvances)}</td>
-                <td className="p-2.5" />
-                <td className="p-2.5" />
-              </tr>
-              <tr className="border-t-2 border-slate-300 bg-blue-50 font-extrabold">
-                <td className="p-2.5">Total Assets</td>
-                <td className="p-2.5 text-right">{fmt(totalAssets)}</td>
-                <td className="p-2.5">Total Liabilities & Capital</td>
-                <td className="p-2.5 text-right">{fmt(bankOverdraft + provisionalCapital)}</td>
+              <tr className="border-t-2 border-slate-300 bg-blue-50/70 font-extrabold text-slate-900">
+                <td>Total Assets</td>
+                <td className="text-right">{fmt(totalAssets)}</td>
+                <td className="border-l border-slate-200">Total Liabilities & Capital</td>
+                <td className="text-right">{fmt(bankOverdraft + provisionalCapital)}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p className="text-[11px] text-amber-800">
+        <p className="text-[11px] text-amber-800 font-medium">
           *Capital is shown as a balancing figure for ITR preparation aid, subject to CA
           verification.
         </p>

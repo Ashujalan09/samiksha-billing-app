@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { Lock, Mail } from 'lucide-react';
 
-export const LoginPage: React.FC = () => {
+export const LoginPage: React.FC<{ onSkipLogin?: () => void }> = ({ onSkipLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -18,9 +18,15 @@ export const LoginPage: React.FC = () => {
     setBusy(true);
     try {
       if (isSignUp) {
-        const { error: err } = await supabase.auth.signUp({ email, password });
+        const { data, error: err } = await supabase.auth.signUp({ email, password });
         if (err) throw err;
-        setMessage('Account created! Check your email to confirm, or sign in if confirmation is disabled.');
+        if (data.user && !data.session) {
+          setMessage(
+            'Account created! Please check your email for the confirmation link, OR disable "Confirm email" in Supabase Dashboard → Authentication → Providers → Email.'
+          );
+        } else {
+          setMessage('Account created and signed in!');
+        }
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
@@ -30,13 +36,6 @@ export const LoginPage: React.FC = () => {
     } finally {
       setBusy(false);
     }
-  };
-
-  const handleGoogle = async () => {
-    if (!supabase) return;
-    setError(null);
-    const { error: err } = await supabase.auth.signInWithOAuth({ provider: 'google' });
-    if (err) setError(err.message);
   };
 
   return (
@@ -106,30 +105,37 @@ export const LoginPage: React.FC = () => {
           </button>
         </form>
 
-        <div className="my-4 flex items-center gap-3 text-xs text-slate-400">
-          <div className="flex-1 h-px bg-slate-200" />
-          <span>OR</span>
-          <div className="flex-1 h-px bg-slate-200" />
-        </div>
-
-        <button
-          type="button"
-          onClick={handleGoogle}
-          className="w-full py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition cursor-pointer"
-        >
-          Continue with Google
-        </button>
-
-        <p className="text-center text-xs text-slate-500 mt-5">
+        <p className="text-center text-xs text-slate-500 mt-4">
           {isSignUp ? 'Already have an account?' : 'First time setting up?'}{' '}
           <button
             type="button"
-            onClick={() => setIsSignUp(!isSignUp)}
+            onClick={() => {
+              setIsSignUp(!isSignUp);
+              setError(null);
+              setMessage(null);
+            }}
             className="text-blue-600 font-semibold hover:underline cursor-pointer"
           >
             {isSignUp ? 'Sign In' : 'Create Account'}
           </button>
         </p>
+
+        {onSkipLogin && (
+          <>
+            <div className="my-4 flex items-center gap-3 text-xs text-slate-400">
+              <div className="flex-1 h-px bg-slate-200" />
+              <span>OR</span>
+              <div className="flex-1 h-px bg-slate-200" />
+            </div>
+            <button
+              type="button"
+              onClick={onSkipLogin}
+              className="w-full py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer"
+            >
+              Continue Directly to App (Using Publishable Key)
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

@@ -73,6 +73,30 @@ export async function loadDatabase(): Promise<BillingDatabase> {
     supabase.from('market_catalog').select('*'),
   ]);
 
+  const rawCatalog = catalogRes.data || [];
+  let cloudLogoUrl = '';
+  const marketCatalog: MarketCatalogItem[] = [];
+
+  for (const r of rawCatalog) {
+    if (r.category === '__APP_CONFIG__') {
+      if (r.variety === 'shop_logo') {
+        cloudLogoUrl = r.market_status || '';
+      }
+    } else {
+      marketCatalog.push({
+        id: r.id,
+        cat: r.category,
+        variety: r.variety,
+        marketStatus: r.market_status,
+        wholesaleRange: r.wholesale_range,
+      });
+    }
+  }
+
+  if (marketCatalog.length === 0) {
+    marketCatalog.push(...DEFAULT_MARKET_CATALOG);
+  }
+
   const sRow = settingsRes.data;
   const shopProps: ShopProps = sRow
     ? {
@@ -87,8 +111,9 @@ export async function loadDatabase(): Promise<BillingDatabase> {
         upiId: sRow.upi_id,
         billNote: sRow.bill_note,
         showGstin: sRow.show_gstin,
+        logoUrl: sRow.logo_url || cloudLogoUrl || '',
       }
-    : { ...DEFAULT_SHOP_PROPS };
+    : { ...DEFAULT_SHOP_PROPS, logoUrl: cloudLogoUrl };
 
   const pricingSettings: PricingSettings = sRow
     ? {
@@ -188,17 +213,6 @@ export async function loadDatabase(): Promise<BillingDatabase> {
     ref: r.ref || '',
     note: r.note || '',
   }));
-
-  const marketCatalog: MarketCatalogItem[] =
-    (catalogRes.data || []).length > 0
-      ? (catalogRes.data || []).map((r: any) => ({
-          id: r.id,
-          cat: r.category,
-          variety: r.variety,
-          marketStatus: r.market_status,
-          wholesaleRange: r.wholesale_range,
-        }))
-      : [...DEFAULT_MARKET_CATALOG];
 
   return {
     sales,
@@ -450,8 +464,21 @@ export async function saveShopSettings(
   pricingSettings: PricingSettings,
   bookOpening: { cash: number; bank: number }
 ): Promise<void> {
+  // Always update local cache so logo is immediately available
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      parsed.shopProps = shopProps;
+      parsed.pricingSettings = pricingSettings;
+      parsed.bookOpening = bookOpening;
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(parsed));
+    }
+  } catch {}
+
   if (!isSupabaseConfigured || !supabase) return;
-  const { error } = await supabase.from('shop_settings').upsert({
+
+  const baseRow: Record<string, any> = {
     id: 'default',
     shop_name: shopProps.shopName,
     tagline: shopProps.tagline,
@@ -471,8 +498,48 @@ export async function saveShopSettings(
     cash_opening: bookOpening.cash,
     bank_opening: bookOpening.bank,
     updated_at: new Date().toISOString(),
-  });
-  if (error) throw error;
+  };
+
+  // Try saving to shop_settings with logo_url if column exists
+  let savedWithLogo = false;
+  if (shopProps.logoUrl !== undefined) {
+    const { error: logoColErr } = await supabase.from('shop_settings').upsert({
+      ...baseRow,
+      logo_url: shopProps.logoUrl || null,
+    });
+    if (!logoColErr) {
+      savedWithLogo = true;
+    }
+  }
+
+  if (!savedWithLogo) {
+    const { error } = await supabase.from('shop_settings').upsert(baseRow);
+    if (error) throw error;
+  }
+
+  // Also store logo in cloud table to guarantee sync across all Supabase setups
+  if (shopProps.logoUrl !== undefined) {
+    const existing = await supabase
+      .from('market_catalog')
+      .select('id')
+      .eq('category', '__APP_CONFIG__')
+      .eq('variety', 'shop_logo')
+      .maybeSingle();
+
+    if (existing.data?.id) {
+      await supabase
+        .from('market_catalog')
+        .update({ market_status: shopProps.logoUrl || '' })
+        .eq('id', existing.data.id);
+    } else if (shopProps.logoUrl) {
+      await supabase.from('market_catalog').insert({
+        category: '__APP_CONFIG__',
+        variety: 'shop_logo',
+        market_status: shopProps.logoUrl,
+        wholesale_range: 'config',
+      });
+    }
+  }
 }
 
 export async function seedBackupToCloud(backup: BillingDatabase = EMBEDDED_BACKUP): Promise<void> {

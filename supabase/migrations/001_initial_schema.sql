@@ -143,17 +143,29 @@ alter table public.loans enable row level security;
 alter table public.vouchers enable row level security;
 alter table public.market_catalog enable row level security;
 
--- Authenticated shop users can read/write all shop records across devices
-create policy "auth_all_shop_settings" on public.shop_settings for all to authenticated using (true) with check (true);
-create policy "auth_all_sales" on public.sales for all to authenticated using (true) with check (true);
-create policy "auth_all_sale_items" on public.sale_items for all to authenticated using (true) with check (true);
-create policy "auth_all_purchases" on public.purchases for all to authenticated using (true) with check (true);
-create policy "auth_all_purchase_items" on public.purchase_items for all to authenticated using (true) with check (true);
-create policy "auth_all_item_overrides" on public.item_overrides for all to authenticated using (true) with check (true);
-create policy "auth_all_expenses" on public.expenses for all to authenticated using (true) with check (true);
-create policy "auth_all_loans" on public.loans for all to authenticated using (true) with check (true);
-create policy "auth_all_vouchers" on public.vouchers for all to authenticated using (true) with check (true);
-create policy "auth_all_market_catalog" on public.market_catalog for all to authenticated using (true) with check (true);
+-- Drop old policies if re-running
+drop policy if exists "auth_all_shop_settings" on public.shop_settings;
+drop policy if exists "auth_all_sales" on public.sales;
+drop policy if exists "auth_all_sale_items" on public.sale_items;
+drop policy if exists "auth_all_purchases" on public.purchases;
+drop policy if exists "auth_all_purchase_items" on public.purchase_items;
+drop policy if exists "auth_all_item_overrides" on public.item_overrides;
+drop policy if exists "auth_all_expenses" on public.expenses;
+drop policy if exists "auth_all_loans" on public.loans;
+drop policy if exists "auth_all_vouchers" on public.vouchers;
+drop policy if exists "auth_all_market_catalog" on public.market_catalog;
+
+-- Allow both publishable key (anon) and signed-in (authenticated) access
+create policy "auth_all_shop_settings" on public.shop_settings for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_sales" on public.sales for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_sale_items" on public.sale_items for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_purchases" on public.purchases for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_purchase_items" on public.purchase_items for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_item_overrides" on public.item_overrides for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_expenses" on public.expenses for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_loans" on public.loans for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_vouchers" on public.vouchers for all to anon, authenticated using (true) with check (true);
+create policy "auth_all_market_catalog" on public.market_catalog for all to anon, authenticated using (true) with check (true);
 
 -- Insert default shop settings row
 insert into public.shop_settings (id) values ('default') on conflict (id) do nothing;

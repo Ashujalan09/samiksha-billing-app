@@ -1,12 +1,18 @@
 import React from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
+  Banknote,
   Clock,
+  Layers,
+  PackageCheck,
   PackageX,
-  PlusCircle,
+  Percent,
   Printer,
   Receipt,
   ShoppingBag,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtSigned } from '../core/formatters';
@@ -100,122 +106,219 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
   const outOfStockItems = stockItems.filter((st) => st.inStock <= 0);
   const priceWarningItems = stockItems.filter((st) => st.floorAboveCeiling);
 
+  const collectionPct = totalSales > 0 ? ((totalReceived / totalSales) * 100).toFixed(1) : '100.0';
+
   const kpis = [
-    { label: 'Total Sales Billed', val: fmt(totalSales), border: 'border-l-blue-600' },
+    {
+      label: 'Total Sales Billed',
+      val: fmt(totalSales),
+      sub: `${db.sales.length} retail bills issued`,
+      icon: Receipt,
+      iconBg: 'bg-blue-50 text-blue-600',
+      accent: 'border-t-blue-600',
+      tab: 'sales' as TabId,
+    },
     {
       label: 'Collections Received',
       val: fmt(totalReceived),
-      border: 'border-l-blue-600',
+      sub: `${collectionPct}% realization rate`,
+      icon: Banknote,
+      iconBg: 'bg-emerald-50 text-emerald-600',
+      accent: 'border-t-emerald-600',
       text: 'text-emerald-700',
+      tab: 'bankbook' as TabId,
     },
     {
       label: 'Total Receivable (Pending)',
       val: fmt(totalReceivable),
-      border: 'border-l-rose-500',
-      text: 'text-rose-700',
+      sub: `${pendingBillsCount} customer bills outstanding`,
+      icon: Clock,
+      iconBg: 'bg-rose-50 text-rose-600',
+      accent: 'border-t-rose-500',
+      text: totalReceivable > 0 ? 'text-rose-700' : 'text-slate-900',
+      tab: 'receivables' as TabId,
     },
-    { label: 'Total Purchases (Incl. GST)', val: fmt(totalPurchaseCost), border: 'border-l-rose-500' },
-    { label: 'Total Expenses & Rent', val: fmt(totalExpenses), border: 'border-l-rose-500' },
     {
-      label: 'Total Stock in Hand (Purchase Price)',
+      label: 'Total Purchases (Incl. GST)',
+      val: fmt(totalPurchaseCost),
+      sub: `Input GST credit: ${fmt(totalInputGst)}`,
+      icon: ShoppingBag,
+      iconBg: 'bg-indigo-50 text-indigo-600',
+      accent: 'border-t-indigo-600',
+      tab: 'purchases' as TabId,
+    },
+    {
+      label: 'Total Expenses & Rent',
+      val: fmt(totalExpenses),
+      sub: `Deposits/recoverable: ${fmt(totalExpRec)}`,
+      icon: Wallet,
+      iconBg: 'bg-rose-50 text-rose-600',
+      accent: 'border-t-rose-500',
+      tab: 'expenses' as TabId,
+    },
+    {
+      label: 'Stock in Hand (Purchase Cost)',
       val: fmt(stockTotals.totalPurchaseValue),
-      border: 'border-l-blue-600',
+      sub: `${stockTotals.totalQtyInHand} pcs across ${stockItems.length} varieties`,
+      icon: Layers,
+      iconBg: 'bg-slate-100 text-slate-700',
+      accent: 'border-t-slate-700',
+      tab: 'pricing' as TabId,
     },
     {
-      label: 'Total Stock Salable Value (Sale Price)',
+      label: 'Stock Salable Value (Our Price)',
       val: fmt(stockTotals.totalSalableValue),
-      border: 'border-l-blue-600',
+      sub: `Expected margin: ${fmt(stockTotals.expectedProfit)}`,
+      icon: PackageCheck,
+      iconBg: 'bg-emerald-50 text-emerald-600',
+      accent: 'border-t-emerald-600',
       text: 'text-emerald-700',
+      tab: 'pricing' as TabId,
     },
     {
       label: `${currentYear} Net Surplus / (Deficit)`,
       val: fmtSigned(currentYearNetSurplus),
-      border: currentYearNetSurplus >= 0 ? 'border-l-emerald-700' : 'border-l-rose-600',
+      sub: 'Net sales less COGS & operating cost',
+      icon: currentYearNetSurplus >= 0 ? TrendingUp : Percent,
+      iconBg:
+        currentYearNetSurplus >= 0
+          ? 'bg-emerald-50 text-emerald-600'
+          : 'bg-rose-50 text-rose-600',
+      accent: currentYearNetSurplus >= 0 ? 'border-t-emerald-600' : 'border-t-rose-600',
       text: currentYearNetSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700',
-      sub: 'Net sales less estimated COGS & operating expenses',
+      tab: 'monthly' as TabId,
     },
   ];
 
   return (
     <div className="space-y-5">
-      {/* Quick Actions Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl p-4 shadow-xs border border-slate-200">
-        <div>
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Quick Actions
+      {/* Quick Actions & Daily Counter Bar */}
+      <div className="ui-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-white via-white to-slate-50/80">
+        <div className="flex items-center gap-3.5">
+          <div className="hidden sm:flex w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 items-center justify-center shrink-0">
+            <Receipt className="w-5 h-5" />
           </div>
-          <div className="text-sm font-semibold text-slate-800">
-            Today ({today}): <span className="font-bold text-slate-900">{todayBills} bills</span> ·{' '}
-            <span className="font-bold text-emerald-700">{fmt(todaySales)}</span>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+                Daily Billing Desk
+              </span>
+              <span className="text-xs text-slate-300">•</span>
+              <span className="text-xs font-mono-code font-medium text-slate-500">{today}</span>
+            </div>
+            <div className="text-sm sm:text-base font-semibold text-slate-800 mt-0.5">
+              Today&apos;s Counter:{' '}
+              <span className="font-bold text-slate-900">{todayBills} bills</span> ·{' '}
+              <span className="font-extrabold text-emerald-700 tabular-nums">
+                {fmt(todaySales)}
+              </span>
+            </div>
           </div>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate?.('sales')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
           >
-            <Receipt className="w-4 h-4" /> + New Sale Bill
+            <Receipt className="w-3.5 h-3.5" /> + New Sale Bill
           </button>
           <button
             type="button"
             onClick={() => onNavigate?.('purchases')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition cursor-pointer"
           >
-            <ShoppingBag className="w-4 h-4 text-blue-700" /> + Add Purchase
+            <ShoppingBag className="w-3.5 h-3.5 text-blue-600" /> + Add Purchase
           </button>
           <button
             type="button"
             onClick={() => setMultiLabelOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50/80 hover:bg-amber-100 text-amber-950 text-xs font-bold transition cursor-pointer"
           >
-            <Printer className="w-4 h-4" /> Print Labels (A4)
+            <Printer className="w-3.5 h-3.5 text-amber-700" /> Print Labels
           </button>
           {pendingBillsCount > 0 && (
             <button
               type="button"
               onClick={() => onNavigate?.('receivables')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold transition cursor-pointer"
             >
-              <Clock className="w-4 h-4" /> {pendingBillsCount} Pending Dues
+              <Clock className="w-3.5 h-3.5 text-rose-600" /> {pendingBillsCount} Pending Dues
             </button>
           )}
         </div>
       </div>
 
-      {/* KPI Grid */}
+      {/* 8-Card Executive Financial Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {kpis.map((k) => (
-          <div
-            key={k.label}
-            className={`bg-white rounded-xl p-4 shadow-xs border border-slate-200 border-l-4 ${k.border}`}
-          >
-            <h4 className="text-xs font-semibold text-slate-500 mb-1">{k.label}</h4>
-            <div className={`text-xl font-extrabold tabular-nums ${k.text || 'text-slate-900'}`}>
-              {k.val}
+        {kpis.map((k) => {
+          const Icon = k.icon;
+          return (
+            <div
+              key={k.label}
+              onClick={() => onNavigate?.(k.tab)}
+              className={`group ui-card border-t-3 ${k.accent} p-4 hover:border-slate-300 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between`}
+            >
+              <div className="flex items-start justify-between gap-2 mb-2">
+                <h4 className="text-xs font-semibold text-slate-500 leading-snug">{k.label}</h4>
+                <div
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${k.iconBg}`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div>
+                <div
+                  className={`text-xl font-extrabold tracking-tight tabular-nums ${
+                    k.text || 'text-slate-900'
+                  }`}
+                >
+                  {k.val}
+                </div>
+                {k.sub && (
+                  <div className="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-100 text-[11px] text-slate-500">
+                    <span className="truncate">{k.sub}</span>
+                    <ArrowUpRight className="w-3 h-3 text-slate-300 group-hover:text-blue-600 transition-colors shrink-0" />
+                  </div>
+                )}
+              </div>
             </div>
-            {k.sub && <p className="text-[11px] text-slate-400 mt-1">{k.sub}</p>}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Actionable Shop Alerts */}
       {(lowStockItems.length > 0 || outOfStockItems.length > 0 || priceWarningItems.length > 0) && (
-        <div className="bg-white rounded-xl p-4 shadow-xs border border-slate-200 space-y-2">
-          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <PlusCircle className="w-4 h-4 text-blue-700" />
-            Shop Alerts & Attention Needed
-          </h3>
+        <div className="ui-card p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              Inventory & Pricing Alerts
+            </h3>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('pricing')}
+              className="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+            >
+              Open Stock & Prices →
+            </button>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             {outOfStockItems.length > 0 && (
               <div
                 onClick={() => onNavigate?.('pricing')}
-                className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 cursor-pointer hover:bg-rose-100 transition"
+                className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 text-rose-950 cursor-pointer hover:bg-rose-100/70 transition"
               >
-                <div className="font-bold flex items-center gap-1.5 mb-1">
-                  <PackageX className="w-4 h-4" /> Out of Stock ({outOfStockItems.length})
+                <div className="font-bold flex items-center justify-between mb-1 text-rose-800">
+                  <span className="flex items-center gap-1.5">
+                    <PackageX className="w-4 h-4" /> Out of Stock
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-rose-200/70 text-[10px] font-extrabold">
+                    {outOfStockItems.length} items
+                  </span>
                 </div>
-                <div className="line-clamp-2">
+                <div className="text-slate-700 line-clamp-2 leading-relaxed">
                   {outOfStockItems.map((i) => i.item).join(', ')}
                 </div>
               </div>
@@ -223,12 +326,17 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
             {lowStockItems.length > 0 && (
               <div
                 onClick={() => onNavigate?.('pricing')}
-                className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 cursor-pointer hover:bg-amber-100 transition"
+                className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-amber-950 cursor-pointer hover:bg-amber-100/70 transition"
               >
-                <div className="font-bold flex items-center gap-1.5 mb-1">
-                  <Clock className="w-4 h-4" /> Low Stock ≤ 2 pcs ({lowStockItems.length})
+                <div className="font-bold flex items-center justify-between mb-1 text-amber-900">
+                  <span className="flex items-center gap-1.5">
+                    <Clock className="w-4 h-4" /> Low Stock (≤ 2 pcs)
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-200/70 text-[10px] font-extrabold">
+                    {lowStockItems.length} items
+                  </span>
                 </div>
-                <div className="line-clamp-2">
+                <div className="text-slate-700 line-clamp-2 leading-relaxed">
                   {lowStockItems.map((i) => `${i.item} (${i.inStock})`).join(', ')}
                 </div>
               </div>
@@ -236,12 +344,17 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
             {priceWarningItems.length > 0 && (
               <div
                 onClick={() => onNavigate?.('pricing')}
-                className="p-3 rounded-lg bg-slate-100 border border-slate-300 text-slate-900 cursor-pointer hover:bg-slate-200 transition"
+                className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 cursor-pointer hover:bg-slate-100 transition"
               >
-                <div className="font-bold flex items-center gap-1.5 mb-1 text-rose-700">
-                  <AlertTriangle className="w-4 h-4" /> Online Price Warnings ({priceWarningItems.length})
+                <div className="font-bold flex items-center justify-between mb-1 text-rose-700">
+                  <span className="flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4" /> Online Price Warnings
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">
+                    {priceWarningItems.length}
+                  </span>
                 </div>
-                <div className="line-clamp-2">
+                <div className="text-slate-600 line-clamp-2 leading-relaxed">
                   {priceWarningItems.map((i) => i.item).join(', ')}
                 </div>
               </div>
@@ -250,88 +363,132 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
         </div>
       )}
 
-      {/* Business Overview */}
-      <div className="bg-white rounded-xl p-5 shadow-xs border border-slate-200">
-        <h3 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-2.5 mb-4">
-          Business Overview
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-lg border border-slate-200 border-l-4 border-l-blue-600 p-4 space-y-1.5 text-sm tabular-nums">
-            <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">
-              Sales & Collections Summary
-            </h4>
+      {/* Business Overview Ledger Matrix */}
+      <div className="ui-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Business Overview & Ledger Matrix</h3>
+            <p className="text-xs text-slate-500">
+              Consolidated cumulative position across sales, wholesale purchases, expenses, and inventory valuation
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Card 1: Sales & Collections */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 flex flex-col justify-between">
             <div>
-              <strong>Total Sales Billed:</strong> {fmt(totalSales)}
+              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5 mb-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-700">
+                  Sales & Collections Summary
+                </h4>
+                <span className="w-2 h-2 rounded-full bg-blue-600" />
+              </div>
+              <dl className="space-y-2.5 text-xs tabular-nums">
+                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Total Sales Billed</dt>
+                  <dd className="font-bold text-slate-900 text-sm">{fmt(totalSales)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Collections Received</dt>
+                  <dd className="font-bold text-emerald-700 text-sm">{fmt(totalReceived)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-1">
+                  <dt className="text-slate-600 font-medium">Market Receivables (Pending)</dt>
+                  <dd className="font-extrabold text-rose-700 text-sm">{fmt(totalReceivable)}</dd>
+                </div>
+              </dl>
             </div>
-            <div>
-              <strong>Collections Received:</strong>{' '}
-              <span className="text-emerald-700 font-semibold">{fmt(totalReceived)}</span>
-            </div>
-            <div>
-              <strong>Market Receivables (Pending):</strong>{' '}
-              <span className="text-rose-700 font-bold">{fmt(totalReceivable)}</span>
+            <div className="mt-4 pt-2.5 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+              <span>Collection Realization</span>
+              <span className="font-bold text-slate-800">{collectionPct}%</span>
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 border-l-4 border-l-rose-500 p-4 space-y-1.5 text-sm tabular-nums">
-            <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">
-              Purchases, Expenses & GST
-            </h4>
+          {/* Card 2: Purchases, Expenses & GST */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 flex flex-col justify-between">
             <div>
-              <strong>Total Purchases (Incl. GST):</strong> {fmt(totalPurchaseCost)}
+              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5 mb-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                  Purchases, Expenses & GST
+                </h4>
+                <span className="w-2 h-2 rounded-full bg-rose-500" />
+              </div>
+              <dl className="space-y-2 text-xs tabular-nums">
+                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Total Purchases (Incl. GST)</dt>
+                  <dd className="font-bold text-slate-900">{fmt(totalPurchaseCost)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Input GST Credit</dt>
+                  <dd className="font-semibold text-slate-800">{fmt(totalInputGst)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Total Expenses Paid</dt>
+                  <dd className="font-bold text-rose-700">{fmt(totalExpenses)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-1">
+                  <dt className="text-slate-600 font-medium">Receivables / Deposits</dt>
+                  <dd className="font-extrabold text-amber-800">{fmt(totalExpRec)}</dd>
+                </div>
+              </dl>
             </div>
-            <div>
-              <strong>Input GST Credit:</strong> {fmt(totalInputGst)}
-            </div>
-            <div>
-              <strong>Total Expenses Paid:</strong>{' '}
-              <span className="text-rose-700">{fmt(totalExpenses)}</span>
-            </div>
-            <div>
-              <strong>Receivables / Deposits:</strong>{' '}
-              <span className="text-rose-700 font-bold">{fmt(totalExpRec)}</span>
+            <div className="mt-4 pt-2.5 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+              <span>Net Operating Outflow</span>
+              <span className="font-bold text-rose-700">{fmt(tillDateOperatingCost)}</span>
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 border-l-4 border-l-amber-500 p-4 space-y-1.5 text-sm tabular-nums">
-            <h4 className="text-xs font-bold uppercase text-slate-500 mb-2">
-              Samiksha Account, Operating Cost & Stock
-            </h4>
+          {/* Card 3: Samiksha Account, Operating Cost & Stock */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 flex flex-col justify-between">
             <div>
-              <strong>Total Received in Samiksha Account:</strong>{' '}
-              <span className="text-blue-700 font-bold">{fmt(totalReceived)}</span>
+              <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5 mb-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  Samiksha Account & Stock Valuation
+                </h4>
+                <span className="w-2 h-2 rounded-full bg-amber-500" />
+              </div>
+              <dl className="space-y-1.5 text-xs tabular-nums">
+                <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Received in Samiksha Account</dt>
+                  <dd className="font-bold text-blue-700">{fmt(totalReceived)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Operating Cost Till Date</dt>
+                  <dd className="font-bold text-rose-700">{fmt(tillDateOperatingCost)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Cost of Goods Sold (COGS)</dt>
+                  <dd className="font-semibold text-slate-800">{fmt(tillDateCOGS)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Profit / Loss After Op. Cost</dt>
+                  <dd
+                    className={`font-extrabold ${
+                      tillDateProfitLoss >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                    }`}
+                  >
+                    {tillDateProfitLoss >= 0 ? 'Profit ' : 'Loss '}
+                    {fmt(Math.abs(tillDateProfitLoss))}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Stock in Hand (Purchase Cost)</dt>
+                  <dd className="font-bold text-slate-900">{fmt(stockTotals.totalPurchaseValue)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-0.5">
+                  <dt className="text-slate-600 font-medium">Stock Salable Value (Sale Price)</dt>
+                  <dd className="font-extrabold text-emerald-700">
+                    {fmt(stockTotals.totalSalableValue)}
+                  </dd>
+                </div>
+              </dl>
             </div>
-            <div>
-              <strong>Operating Cost Till Date:</strong>{' '}
-              <span className="text-rose-700 font-bold">{fmt(tillDateOperatingCost)}</span>
-            </div>
-            <div>
-              <strong>Profit / Loss After Operating Cost:</strong>{' '}
-              <span
-                className={`font-extrabold ${
-                  tillDateProfitLoss >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
-                {tillDateProfitLoss >= 0 ? 'Profit ' : 'Loss '}
-                {fmt(Math.abs(tillDateProfitLoss))}
+            <div className="mt-3 pt-2.5 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+              <span>Active Inventory Catalog</span>
+              <span className="font-bold text-slate-800">
+                {stockItems.length} Varieties ({stockTotals.totalQtyInHand} pcs)
               </span>
-            </div>
-            <div>
-              <strong>Cost of Goods Sold:</strong> {fmt(tillDateCOGS)}
-            </div>
-            <div>
-              <strong>Total Stock in Hand (Purchase Price):</strong>{' '}
-              {fmt(stockTotals.totalPurchaseValue)}
-            </div>
-            <div>
-              <strong>Total Stock Salable Value (Sale Price):</strong>{' '}
-              <span className="text-emerald-700 font-bold">
-                {fmt(stockTotals.totalSalableValue)}
-              </span>
-            </div>
-            <div>
-              <strong>Active Stock Items:</strong> {stockItems.length} Varieties (
-              {stockTotals.totalQtyInHand} pcs)
             </div>
           </div>
         </div>

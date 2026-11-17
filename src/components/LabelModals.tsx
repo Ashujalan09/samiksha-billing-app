@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Printer, X } from 'lucide-react';
+import { Printer, Tags, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt } from '../core/formatters';
 
@@ -14,7 +14,7 @@ const StickerCard: React.FC<{
 }> = ({ shopName, mobile, item, category, mrp, ourPrice, compact }) => (
   <div
     className={`border border-slate-900 bg-white text-center font-sans ${
-      compact ? 'p-1 text-[8px]' : 'p-2 w-52 mx-auto'
+      compact ? 'p-1 text-[8px]' : 'p-2.5 w-52 mx-auto rounded-xs shadow-2xs print:shadow-none'
     }`}
   >
     <div className={`font-extrabold ${compact ? 'text-[8px]' : 'text-xs'}`}>{shopName}</div>
@@ -28,10 +28,12 @@ const StickerCard: React.FC<{
     <div className={`line-through text-slate-400 ${compact ? 'text-[7px]' : 'text-xs'}`}>
       MRP {fmt(mrp)}
     </div>
-    <div className={`font-black leading-tight ${compact ? 'text-sm' : 'text-3xl'}`}>
+    <div className={`font-black leading-tight tabular-nums ${compact ? 'text-sm' : 'text-3xl'}`}>
       {fmt(ourPrice).replace(/\.00$/, '')}
     </div>
-    <div className={`${compact ? 'text-[7px]' : 'text-[10px]'}`}>Our Price - Fixed Price</div>
+    <div className={`${compact ? 'text-[7px]' : 'text-[10px] font-medium text-slate-600'}`}>
+      Our Price - Fixed Price
+    </div>
   </div>
 );
 
@@ -78,8 +80,8 @@ export const LabelModals: React.FC = () => {
         {printMode === 'thermal' && (
           <style>{`@media print { @page { size: 54mm 40mm; margin: 1mm; } }`}</style>
         )}
-        <div className="no-print flex justify-between items-center mb-4 border-b pb-3">
-          <span className="font-bold text-sm">
+        <div className="no-print flex justify-between items-center mb-4 border-b border-slate-200 pb-3">
+          <span className="font-bold text-sm text-slate-900">
             {printMode === 'a4'
               ? 'A4 Sheet (32 Labels)'
               : `Thermal Label Roll (${count} label${count === 1 ? '' : 's'} · 54×40mm)`}
@@ -88,7 +90,7 @@ export const LabelModals: React.FC = () => {
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              className="px-4 py-1.5 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
             >
               Print Now
             </button>
@@ -139,8 +141,8 @@ export const LabelModals: React.FC = () => {
         {isThermal && (
           <style>{`@media print { @page { size: 54mm 40mm; margin: 1mm; } }`}</style>
         )}
-        <div className="no-print flex justify-between items-center mb-4 border-b pb-3">
-          <span className="font-bold text-sm">
+        <div className="no-print flex justify-between items-center mb-4 border-b border-slate-200 pb-3">
+          <span className="font-bold text-sm text-slate-900">
             {isThermal
               ? `Thermal Roll Labels (${totalStickers} stickers · 54×40mm)`
               : `Collective A4 Labels (${totalStickers} stickers · ${totalPages} page${
@@ -151,7 +153,7 @@ export const LabelModals: React.FC = () => {
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              className="px-4 py-1.5 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
             >
               Print Now
             </button>
@@ -192,30 +194,32 @@ export const LabelModals: React.FC = () => {
   return (
     <>
       {labelToPrint && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-5 text-center shadow-2xl">
-            <div className="flex justify-between items-center mb-3">
-              <h3 className="font-bold text-base">Print Label — Preview</h3>
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 text-center shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-center mb-3 border-b border-slate-100 pb-2.5">
+              <h3 className="font-bold text-base text-slate-900">Print Label — Preview</h3>
               <button
                 type="button"
                 onClick={() => setLabelToPrint(null)}
-                className="p-1 rounded hover:bg-slate-100 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <StickerCard
-              shopName={db.shopProps.shopName}
-              mobile={db.shopProps.mobile}
-              item={labelToPrint.item}
-              category={labelToPrint.category}
-              mrp={labelToPrint.mrp}
-              ourPrice={labelToPrint.ourPrice}
-            />
+            <div className="py-2">
+              <StickerCard
+                shopName={db.shopProps.shopName}
+                mobile={db.shopProps.mobile}
+                item={labelToPrint.item}
+                category={labelToPrint.category}
+                mrp={labelToPrint.mrp}
+                ourPrice={labelToPrint.ourPrice}
+              />
+            </div>
 
             <p className="text-xs text-slate-500 my-3">
-              Thermal = 1 label (58mm). A4 = 32 labels on one A4 sheet (8 columns × 4 rows).
+              Thermal = 1 label per roll sticker (54×40mm). A4 = 32 labels on one sheet (8×4).
             </p>
 
             <div className="flex items-center justify-center gap-2 my-3 text-xs">
@@ -226,22 +230,22 @@ export const LabelModals: React.FC = () => {
                 max={100}
                 value={thermalQty}
                 onChange={(e) => setThermalQty(Math.max(1, Number(e.target.value || 1)))}
-                className="w-16 px-2 py-1 text-center font-bold border border-slate-300 rounded"
+                className="w-16 px-2 py-1 text-center font-bold border border-slate-300 rounded-lg tabular-nums"
               />
             </div>
 
-            <div className="flex flex-wrap gap-2 justify-center">
+            <div className="flex flex-wrap gap-2 justify-center pt-1">
               <button
                 type="button"
                 onClick={() => setPrintMode('thermal')}
-                className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
               >
                 Print - Thermal ({thermalQty} Label{thermalQty === 1 ? '' : 's'})
               </button>
               <button
                 type="button"
                 onClick={() => setPrintMode('a4')}
-                className="px-3 py-2 rounded-lg border border-slate-900 text-slate-900 text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold cursor-pointer"
               >
                 Print - A4 Sheet (32 Labels)
               </button>
@@ -251,9 +255,9 @@ export const LabelModals: React.FC = () => {
                   setLabelToPrint(null);
                   setMultiLabelOpen(true);
                 }}
-                className="px-3 py-2 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer"
               >
-                🏷️ Multi-Item Labels
+                Multi-Item Labels
               </button>
             </div>
           </div>
@@ -261,32 +265,38 @@ export const LabelModals: React.FC = () => {
       )}
 
       {multiLabelOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-xl max-w-4xl w-full p-5 my-4 shadow-2xl">
-            <div className="flex justify-between items-center mb-2">
-              <h3 className="font-bold text-base">
-                🏷️ Multi-Item Labels — Choose Qty per Item
-              </h3>
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-4xl w-full p-5 my-4 shadow-2xl border border-slate-200">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                  <Tags className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-slate-900">
+                    Multi-Item Labels — Choose Qty per Item
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    A4 = 8 columns × 4 rows (32 labels/page) · Thermal Roll = 1 sticker per label (54×40mm)
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setMultiLabelOpen(false)}
-                className="p-1 rounded hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-xs text-slate-500 mb-3">
-              A4 = 8 columns × 4 rows = 32 labels per page. Thermal Roll = 1 sticker per label
-              (54×40mm).
-            </p>
 
-            <div className="flex flex-wrap gap-2 mb-3">
+            <div className="flex flex-wrap gap-2 mb-3.5">
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search item (e.g. Saree, 3 PCs Heavy)"
-                className="flex-1 min-w-[200px] px-3 py-1.5 text-sm border border-slate-300 rounded-lg"
+                className="ui-input flex-1 min-w-[200px]"
               />
               <button
                 type="button"
@@ -297,39 +307,41 @@ export const LabelModals: React.FC = () => {
                   });
                   setQtyMap(next);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 rounded-lg bg-[#161D2E] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
               >
                 All Items (1 Each)
               </button>
               <button
                 type="button"
                 onClick={() => setQtyMap({})}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer"
               >
                 Clear All
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="md:col-span-2 max-h-96 overflow-y-auto border border-slate-200 rounded-lg">
-                <table className="w-full text-xs">
-                  <thead className="bg-rose-50 sticky top-0">
+              <div className="md:col-span-2 max-h-96 overflow-y-auto border border-slate-200 rounded-xl">
+                <table className="ui-table">
+                  <thead className="sticky top-0 z-10">
                     <tr>
-                      <th className="p-2 text-left">Item</th>
-                      <th className="p-2 text-left">Category</th>
-                      <th className="p-2 text-right">MRP</th>
-                      <th className="p-2 text-right">Our Price</th>
-                      <th className="p-2 text-center">Stickers</th>
+                      <th className="text-left">Item</th>
+                      <th className="text-left">Category</th>
+                      <th className="text-right">MRP</th>
+                      <th className="text-right">Our Price</th>
+                      <th className="text-center">Stickers</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredItems.map((it) => (
-                      <tr key={it.item} className="border-t border-slate-100">
-                        <td className="p-2 font-semibold">{it.item}</td>
-                        <td className="p-2 text-slate-600">{it.category}</td>
-                        <td className="p-2 text-right">{fmt(it.mrp)}</td>
-                        <td className="p-2 text-right font-bold">{fmt(it.ourPrice)}</td>
-                        <td className="p-2 text-center">
+                      <tr key={it.item}>
+                        <td className="font-semibold text-slate-900">{it.item}</td>
+                        <td className="text-slate-600">{it.category}</td>
+                        <td className="text-right">{fmt(it.mrp)}</td>
+                        <td className="text-right font-bold text-emerald-700">
+                          {fmt(it.ourPrice)}
+                        </td>
+                        <td className="text-center">
                           <input
                             type="number"
                             min={0}
@@ -341,7 +353,7 @@ export const LabelModals: React.FC = () => {
                                 [it.item]: Math.max(0, Math.min(100, Number(e.target.value || 0))),
                               })
                             }
-                            className="w-16 px-2 py-1 text-center font-bold border border-slate-300 rounded"
+                            className="w-16 px-2 py-1 text-center font-bold border border-slate-300 rounded-lg tabular-nums"
                           />
                         </td>
                       </tr>
@@ -350,24 +362,26 @@ export const LabelModals: React.FC = () => {
                 </table>
               </div>
 
-              <div className="border-2 border-slate-900 rounded-lg p-3 bg-amber-50 flex flex-col">
-                <h4 className="font-bold text-xs mb-2">📋 Selected Items</h4>
+              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/80 flex flex-col">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 mb-2.5">
+                  Selected Print Queue
+                </h4>
                 <div className="flex-1 max-h-72 overflow-y-auto text-xs space-y-1.5">
                   {selectedEntries.length === 0 ? (
-                    <p className="text-slate-500">No items selected yet.</p>
+                    <p className="text-slate-400 py-4 text-center">No items selected yet.</p>
                   ) : (
                     selectedEntries.map((e) => (
                       <div
                         key={e.item}
-                        className="flex justify-between items-center border-b border-amber-200 pb-1"
+                        className="flex justify-between items-center border-b border-slate-200/80 pb-1.5"
                       >
-                        <span className="font-semibold truncate pr-2">{e.item}</span>
-                        <span className="whitespace-nowrap">
+                        <span className="font-semibold text-slate-800 truncate pr-2">{e.item}</span>
+                        <span className="whitespace-nowrap font-mono-code font-bold text-slate-900">
                           {e.qty}×{' '}
                           <button
                             type="button"
                             onClick={() => setQtyMap({ ...qtyMap, [e.item]: 0 })}
-                            className="ml-1 text-rose-700 font-bold cursor-pointer"
+                            className="ml-1 text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
                           >
                             ✕
                           </button>
@@ -376,19 +390,19 @@ export const LabelModals: React.FC = () => {
                     ))
                   )}
                 </div>
-                <div className="border-t border-amber-300 pt-2 mt-2 font-bold text-xs">
+                <div className="border-t border-slate-200 pt-2.5 mt-2 font-bold text-xs text-slate-900">
                   Total: {totalStickers} stickers ({totalPages} A4 page
                   {totalPages === 1 ? '' : 's'})
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2 mt-4">
+            <div className="flex flex-wrap justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 disabled={totalStickers === 0}
                 onClick={() => setMultiPrinting('thermal')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 Print Thermal Roll
@@ -397,7 +411,7 @@ export const LabelModals: React.FC = () => {
                 type="button"
                 disabled={totalStickers === 0}
                 onClick={() => setMultiPrinting('a4')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#161D2E] hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
                 Print Collective A4
@@ -405,7 +419,7 @@ export const LabelModals: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setMultiLabelOpen(false)}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
               >
                 Close
               </button>

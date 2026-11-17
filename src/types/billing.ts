@@ -10,6 +10,7 @@ export interface ShopProps {
   upiId: string;
   billNote: string;
   showGstin: boolean;
+  logoUrl?: string;
 }
 
 export interface PricingSettings {

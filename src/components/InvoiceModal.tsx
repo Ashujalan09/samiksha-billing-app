@@ -85,20 +85,29 @@ export const InvoiceModal: React.FC = () => {
 
         {/* Printable Invoice Box */}
         <div className="border-2 border-slate-900 p-5 bg-white text-slate-900">
-          <div className="border-b-2 border-slate-900 pb-3 mb-3">
-            <div className="font-brand text-2xl font-black text-rose-800 leading-none">
-              {db.shopProps.shopName}
-            </div>
-            <div className="text-[11px] font-bold text-slate-800 mt-1">
-              Affordable Prices, Beautiful Fashion, Fixed Price, No Bargaining, Only Happiness
-            </div>
-            <div className="text-[11px] text-slate-600 mt-1 leading-snug">
-              {db.shopProps.address}
-              <br />
-              <strong className="text-slate-900">Mobile: {db.shopProps.mobile}</strong>
-              {db.shopProps.showGstin && db.shopProps.gstin && (
-                <span> &nbsp;|&nbsp; GSTIN: {db.shopProps.gstin}</span>
-              )}
+          <div className="border-b-2 border-slate-900 pb-3 mb-3 flex items-start gap-3">
+            {db.shopProps.logoUrl && (
+              <img
+                src={db.shopProps.logoUrl}
+                alt="Shop Logo"
+                className="w-14 h-14 object-contain rounded border border-slate-300 p-0.5 shrink-0 bg-white"
+              />
+            )}
+            <div className="flex-1 min-w-0">
+              <div className="font-brand text-2xl font-black text-rose-800 leading-none">
+                {db.shopProps.shopName}
+              </div>
+              <div className="text-[11px] font-bold text-slate-800 mt-1">
+                Affordable Prices, Beautiful Fashion, Fixed Price, No Bargaining, Only Happiness
+              </div>
+              <div className="text-[11px] text-slate-600 mt-1 leading-snug">
+                {db.shopProps.address}
+                <br />
+                <strong className="text-slate-900">Mobile: {db.shopProps.mobile}</strong>
+                {db.shopProps.showGstin && db.shopProps.gstin && (
+                  <span> &nbsp;|&nbsp; GSTIN: {db.shopProps.gstin}</span>
+                )}
+              </div>
             </div>
           </div>
 

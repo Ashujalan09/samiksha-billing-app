@@ -140,20 +140,12 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user ?? null);
       setAuthLoading(false);
-      if (data.session?.user) {
-        void refresh();
-      } else {
-        setLoading(false);
-      }
+      void refresh();
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
-      if (session?.user) {
-        void refresh();
-      } else {
-        setDb(createEmptyDatabase());
-      }
+      void refresh();
     });
 
     return () => {
@@ -162,7 +154,7 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [refresh]);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase || !user) return;
+    if (!isSupabaseConfigured || !supabase) return;
 
     const channel = supabase
       .channel('samiksha-realtime')
@@ -174,7 +166,7 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       void supabase?.removeChannel(channel);
     };
-  }, [user, refresh]);
+  }, [refresh]);
 
   const mutateLocal = (updater: (prev: BillingDatabase) => BillingDatabase) => {
     setDb((prev) => {

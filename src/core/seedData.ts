@@ -18,6 +18,7 @@ export const DEFAULT_SHOP_PROPS: ShopProps = {
   upiId: '',
   billNote: 'Thank you for shopping with us!',
   showGstin: true,
+  logoUrl: '',
 };
 
 export const DEFAULT_MARKET_CATALOG: MarketCatalogItem[] = [
