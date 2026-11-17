@@ -1,0 +1,534 @@
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import type {
+  BillingDatabase,
+  ExpenseRecord,
+  LoanRecord,
+  MarketCatalogItem,
+  PricingSettings,
+  PurchaseRecord,
+  SaleRecord,
+  ShopProps,
+  VoucherRecord,
+} from '../types/billing';
+import { DEFAULT_PRICING_SETTINGS } from '../core/pricing';
+import { DEFAULT_MARKET_CATALOG, DEFAULT_SHOP_PROPS, EMBEDDED_BACKUP } from '../core/seedData';
+import { parseBillNum } from '../core/formatters';
+
+const LOCAL_KEY = 'samiksha_cloud_fallback_v2026';
+
+export function createEmptyDatabase(): BillingDatabase {
+  return {
+    sales: [],
+    purchases: [],
+    expenses: [],
+    customSellRates: {},
+    onlineRef: {},
+    loans: [],
+    vouchers: [],
+    marketCatalog: [...DEFAULT_MARKET_CATALOG],
+    shopProps: { ...DEFAULT_SHOP_PROPS },
+    pricingSettings: { ...DEFAULT_PRICING_SETTINGS },
+    bookOpening: { cash: 0, bank: 0 },
+  };
+}
+
+export async function loadDatabase(): Promise<BillingDatabase> {
+  if (!isSupabaseConfigured || !supabase) {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (raw) {
+      try {
+        return JSON.parse(raw) as BillingDatabase;
+      } catch {
+        // ignore corrupt local fallback
+      }
+    }
+    const initial = createEmptyDatabase();
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(initial));
+    return initial;
+  }
+
+  const [
+    settingsRes,
+    salesRes,
+    purchasesRes,
+    overridesRes,
+    expensesRes,
+    loansRes,
+    vouchersRes,
+    catalogRes,
+  ] = await Promise.all([
+    supabase.from('shop_settings').select('*').eq('id', 'default').maybeSingle(),
+    supabase
+      .from('sales')
+      .select('*, sale_items(*)')
+      .order('bill_date', { ascending: false }),
+    supabase
+      .from('purchases')
+      .select('*, purchase_items(*)')
+      .order('purchase_date', { ascending: false }),
+    supabase.from('item_overrides').select('*'),
+    supabase.from('expenses').select('*').order('expense_date', { ascending: false }),
+    supabase.from('loans').select('*').order('loan_date', { ascending: false }),
+    supabase.from('vouchers').select('*').order('voucher_date', { ascending: false }),
+    supabase.from('market_catalog').select('*'),
+  ]);
+
+  const sRow = settingsRes.data;
+  const shopProps: ShopProps = sRow
+    ? {
+        shopName: sRow.shop_name,
+        tagline: sRow.tagline,
+        owner: sRow.owner,
+        address: sRow.address,
+        landmark: sRow.landmark,
+        mobile: sRow.mobile,
+        altMobile: sRow.alt_mobile,
+        gstin: sRow.gstin,
+        upiId: sRow.upi_id,
+        billNote: sRow.bill_note,
+        showGstin: sRow.show_gstin,
+      }
+    : { ...DEFAULT_SHOP_PROPS };
+
+  const pricingSettings: PricingSettings = sRow
+    ? {
+        transportPerPc: Number(sRow.transport_per_pc ?? 20),
+        overheadPct: Number(sRow.overhead_pct ?? 15),
+        bestRateDiscountPct: Number(sRow.best_rate_discount_pct ?? 10),
+        minPrice: Number(sRow.min_price ?? 29),
+      }
+    : { ...DEFAULT_PRICING_SETTINGS };
+
+  const bookOpening = sRow
+    ? { cash: Number(sRow.cash_opening ?? 0), bank: Number(sRow.bank_opening ?? 0) }
+    : { cash: 0, bank: 0 };
+
+  const sales: SaleRecord[] = (salesRes.data || []).map((r: any) => ({
+    id: r.id,
+    date: r.bill_date,
+    billNo: r.bill_no,
+    customer: r.customer_name,
+    mobile: r.mobile || '',
+    discount: Number(r.discount || 0),
+    received: Number(r.received || 0),
+    mode: r.mode || 'Cash',
+    items: (r.sale_items || []).map((it: any) => ({
+      id: it.id,
+      item: it.item_name,
+      category: it.category,
+      qty: Number(it.qty || 0),
+      price: Number(it.unit_price || 0),
+    })),
+  }));
+  sales.sort((a, b) => parseBillNum(b.billNo) - parseBillNum(a.billNo));
+
+  const purchases: PurchaseRecord[] = (purchasesRes.data || []).map((r: any) => ({
+    id: r.id,
+    date: r.purchase_date,
+    supplier: r.supplier,
+    gstin: r.gstin || '',
+    invoiceNo: r.invoice_no,
+    mode: r.mode || 'Bank',
+    items: (r.purchase_items || []).map((it: any) => ({
+      id: it.id,
+      item: it.item_name,
+      category: it.category,
+      qty: Number(it.qty || 0),
+      rate: Number(it.rate || 0),
+      gstRate: Number(it.gst_rate || 0),
+      discount: Number(it.discount || 0),
+    })),
+  }));
+
+  const customSellRates: Record<string, number> = {};
+  const onlineRef: Record<string, number> = {};
+  for (const ov of overridesRes.data || []) {
+    if (ov.custom_mrp !== null && ov.custom_mrp !== undefined) {
+      customSellRates[ov.item_key] = Number(ov.custom_mrp);
+    }
+    if (ov.online_ref_price !== null && ov.online_ref_price !== undefined) {
+      onlineRef[ov.item_key] = Number(ov.online_ref_price);
+    }
+  }
+
+  const expenses: ExpenseRecord[] = (expensesRes.data || []).map((r: any) => ({
+    id: r.id,
+    date: r.expense_date,
+    paidTo: r.paid_to || '-',
+    paidBy: r.paid_by || 'Samiksha Ladies Fashion',
+    mode: r.mode || 'Cash',
+    category: r.category || '',
+    desc: r.description || '',
+    amount: Number(r.amount || 0),
+    receivable: Number(r.receivable || 0),
+  }));
+
+  const loans: LoanRecord[] = (loansRes.data || []).map((r: any) => ({
+    id: r.id,
+    date: r.loan_date,
+    type: r.loan_type,
+    bank: r.bank_or_party,
+    amount: Number(r.amount || 0),
+    mode: r.mode || 'Bank',
+    ref: r.ref || '',
+    note: r.note || '',
+    emiMonths: Number(r.emi_months || 0),
+    emiAmount: Number(r.emi_amount || 0),
+    emiStart: r.emi_start || '',
+  }));
+
+  const vouchers: VoucherRecord[] = (vouchersRes.data || []).map((r: any) => ({
+    id: r.id,
+    date: r.voucher_date,
+    type: r.voucher_type,
+    party: r.party,
+    category: r.category || '',
+    amount: Number(r.amount || 0),
+    mode: r.mode || 'Bank',
+    ref: r.ref || '',
+    note: r.note || '',
+  }));
+
+  const marketCatalog: MarketCatalogItem[] =
+    (catalogRes.data || []).length > 0
+      ? (catalogRes.data || []).map((r: any) => ({
+          id: r.id,
+          cat: r.category,
+          variety: r.variety,
+          marketStatus: r.market_status,
+          wholesaleRange: r.wholesale_range,
+        }))
+      : [...DEFAULT_MARKET_CATALOG];
+
+  return {
+    sales,
+    purchases,
+    expenses,
+    customSellRates,
+    onlineRef,
+    loans,
+    vouchers,
+    marketCatalog,
+    shopProps,
+    pricingSettings,
+    bookOpening,
+  };
+}
+
+export function saveLocalFallback(db: BillingDatabase) {
+  if (!isSupabaseConfigured) {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(db));
+  }
+}
+
+export async function upsertSale(sale: SaleRecord): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  let saleId = sale.id;
+  if (saleId) {
+    const { error } = await supabase
+      .from('sales')
+      .update({
+        bill_no: sale.billNo,
+        bill_date: sale.date,
+        customer_name: sale.customer,
+        mobile: sale.mobile,
+        discount: sale.discount,
+        received: sale.received,
+        mode: sale.mode,
+      })
+      .eq('id', saleId);
+    if (error) throw error;
+    await supabase.from('sale_items').delete().eq('sale_id', saleId);
+  } else {
+    const { data, error } = await supabase
+      .from('sales')
+      .insert({
+        bill_no: sale.billNo,
+        bill_date: sale.date,
+        customer_name: sale.customer,
+        mobile: sale.mobile,
+        discount: sale.discount,
+        received: sale.received,
+        mode: sale.mode,
+      })
+      .select('id')
+      .single();
+    if (error) throw error;
+    saleId = data.id;
+  }
+
+  if (sale.items.length > 0 && saleId) {
+    const { error } = await supabase.from('sale_items').insert(
+      sale.items.map((it) => ({
+        sale_id: saleId,
+        item_name: it.item,
+        category: it.category,
+        qty: it.qty,
+        unit_price: it.price,
+      }))
+    );
+    if (error) throw error;
+  }
+}
+
+export async function deleteSaleById(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('sales').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function upsertPurchase(purchase: PurchaseRecord): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  let purchaseId = purchase.id;
+  if (purchaseId) {
+    const { error } = await supabase
+      .from('purchases')
+      .update({
+        purchase_date: purchase.date,
+        supplier: purchase.supplier,
+        gstin: purchase.gstin,
+        invoice_no: purchase.invoiceNo,
+        mode: purchase.mode || 'Bank',
+      })
+      .eq('id', purchaseId);
+    if (error) throw error;
+    await supabase.from('purchase_items').delete().eq('purchase_id', purchaseId);
+  } else {
+    const { data, error } = await supabase
+      .from('purchases')
+      .insert({
+        purchase_date: purchase.date,
+        supplier: purchase.supplier,
+        gstin: purchase.gstin,
+        invoice_no: purchase.invoiceNo,
+        mode: purchase.mode || 'Bank',
+      })
+      .select('id')
+      .single();
+    if (error) throw error;
+    purchaseId = data.id;
+  }
+
+  if (purchase.items.length > 0 && purchaseId) {
+    const { error } = await supabase.from('purchase_items').insert(
+      purchase.items.map((it) => ({
+        purchase_id: purchaseId,
+        item_name: it.item,
+        category: it.category,
+        qty: it.qty,
+        rate: it.rate,
+        gst_rate: it.gstRate,
+        discount: it.discount || 0,
+      }))
+    );
+    if (error) throw error;
+  }
+}
+
+export async function deletePurchaseById(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('purchases').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function upsertItemOverride(
+  itemKey: string,
+  patch: { customMrp?: number | null; onlineRefPrice?: number | null }
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const existing = await supabase
+    .from('item_overrides')
+    .select('*')
+    .eq('item_key', itemKey)
+    .maybeSingle();
+
+  const row = {
+    item_key: itemKey,
+    custom_mrp:
+      patch.customMrp !== undefined ? patch.customMrp : existing.data?.custom_mrp ?? null,
+    online_ref_price:
+      patch.onlineRefPrice !== undefined
+        ? patch.onlineRefPrice
+        : existing.data?.online_ref_price ?? null,
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = await supabase.from('item_overrides').upsert(row);
+  if (error) throw error;
+}
+
+export async function insertExpense(exp: ExpenseRecord): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('expenses').insert({
+    expense_date: exp.date,
+    paid_to: exp.paidTo,
+    paid_by: exp.paidBy,
+    mode: exp.mode,
+    category: exp.category,
+    description: exp.desc,
+    amount: exp.amount,
+    receivable: exp.receivable || 0,
+  });
+  if (error) throw error;
+}
+
+export async function deleteExpenseById(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('expenses').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function upsertLoan(loan: LoanRecord): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const payload = {
+    loan_date: loan.date,
+    loan_type: loan.type,
+    bank_or_party: loan.bank,
+    amount: loan.amount,
+    mode: loan.mode,
+    ref: loan.ref,
+    note: loan.note,
+    emi_months: loan.emiMonths || 0,
+    emi_amount: loan.emiAmount || 0,
+    emi_start: loan.emiStart || null,
+  };
+  if (loan.id) {
+    const { error } = await supabase.from('loans').update(payload).eq('id', loan.id);
+    if (error) throw error;
+  } else {
+    const { error } = await supabase.from('loans').insert(payload);
+    if (error) throw error;
+  }
+}
+
+export async function deleteLoanById(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('loans').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function insertVoucher(v: VoucherRecord): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('vouchers').insert({
+    voucher_date: v.date,
+    voucher_type: v.type,
+    party: v.party,
+    category: v.category,
+    amount: v.amount,
+    mode: v.mode,
+    ref: v.ref,
+    note: v.note,
+  });
+  if (error) throw error;
+}
+
+export async function deleteVoucherById(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('vouchers').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function insertMarketCatalogItem(item: MarketCatalogItem): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('market_catalog').insert({
+    category: item.cat,
+    variety: item.variety,
+    market_status: item.marketStatus,
+    wholesale_range: item.wholesaleRange,
+  });
+  if (error) throw error;
+}
+
+export async function deleteMarketCatalogItemById(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('market_catalog').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function saveShopSettings(
+  shopProps: ShopProps,
+  pricingSettings: PricingSettings,
+  bookOpening: { cash: number; bank: number }
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const { error } = await supabase.from('shop_settings').upsert({
+    id: 'default',
+    shop_name: shopProps.shopName,
+    tagline: shopProps.tagline,
+    owner: shopProps.owner,
+    address: shopProps.address,
+    landmark: shopProps.landmark,
+    mobile: shopProps.mobile,
+    alt_mobile: shopProps.altMobile,
+    gstin: shopProps.gstin,
+    upi_id: shopProps.upiId,
+    bill_note: shopProps.billNote,
+    show_gstin: shopProps.showGstin,
+    transport_per_pc: pricingSettings.transportPerPc,
+    overhead_pct: pricingSettings.overheadPct,
+    best_rate_discount_pct: pricingSettings.bestRateDiscountPct,
+    min_price: pricingSettings.minPrice,
+    cash_opening: bookOpening.cash,
+    bank_opening: bookOpening.bank,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
+export async function seedBackupToCloud(backup: BillingDatabase = EMBEDDED_BACKUP): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) {
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(backup));
+    return;
+  }
+
+  // Clear existing data cleanly in dependency order before importing/seeding
+  await Promise.all([
+    supabase.from('sale_items').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    supabase.from('purchase_items').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+  ]);
+  await Promise.all([
+    supabase.from('sales').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    supabase.from('purchases').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    supabase.from('expenses').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    supabase.from('loans').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    supabase.from('vouchers').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+    supabase.from('item_overrides').delete().neq('item_key', '__none__'),
+    supabase.from('market_catalog').delete().neq('id', '00000000-0000-0000-0000-000000000000'),
+  ]);
+
+  await saveShopSettings(
+    backup.shopProps || DEFAULT_SHOP_PROPS,
+    backup.pricingSettings || DEFAULT_PRICING_SETTINGS,
+    backup.bookOpening || { cash: 0, bank: 0 }
+  );
+
+  for (const s of backup.sales || []) {
+    await upsertSale({ ...s, id: undefined });
+  }
+  for (const p of backup.purchases || []) {
+    await upsertPurchase({ ...p, id: undefined });
+  }
+  for (const e of backup.expenses || []) {
+    await insertExpense(e);
+  }
+  for (const l of backup.loans || []) {
+    await upsertLoan({ ...l, id: undefined });
+  }
+  for (const v of backup.vouchers || []) {
+    await insertVoucher(v);
+  }
+  for (const cat of backup.marketCatalog || DEFAULT_MARKET_CATALOG) {
+    await insertMarketCatalogItem(cat);
+  }
+
+  const keys = new Set([
+    ...Object.keys(backup.customSellRates || {}),
+    ...Object.keys(backup.onlineRef || {}),
+  ]);
+  for (const k of keys) {
+    await upsertItemOverride(k, {
+      customMrp: backup.customSellRates?.[k] ?? null,
+      onlineRefPrice: backup.onlineRef?.[k] ?? null,
+    });
+  }
+}

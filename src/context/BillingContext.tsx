@@ -1,0 +1,469 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { ToastContainer, type ToastMessage } from '../components/Toast';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import type {
+  BillingDatabase,
+  ExpenseRecord,
+  LoanRecord,
+  MarketCatalogItem,
+  PricingSettings,
+  PurchaseRecord,
+  SaleRecord,
+  ShopProps,
+  VoucherRecord,
+} from '../types/billing';
+import {
+  createEmptyDatabase,
+  deleteExpenseById,
+  deleteLoanById,
+  deleteMarketCatalogItemById,
+  deletePurchaseById,
+  deleteSaleById,
+  deleteVoucherById,
+  insertExpense,
+  insertMarketCatalogItem,
+  insertVoucher,
+  loadDatabase,
+  saveLocalFallback,
+  saveShopSettings,
+  seedBackupToCloud,
+  upsertItemOverride,
+  upsertLoan,
+  upsertPurchase,
+  upsertSale,
+} from '../services/db';
+import { buildStockMap, type StockItemSummary, type StockTotals } from '../core/ledger';
+import { EMBEDDED_BACKUP } from '../core/seedData';
+
+export interface LabelPrintTarget {
+  item: string;
+  category: string;
+  mrp: number;
+  ourPrice: number;
+}
+
+interface BillingContextValue {
+  user: User | null;
+  authLoading: boolean;
+  isCloudMode: boolean;
+  db: BillingDatabase;
+  loading: boolean;
+  syncing: boolean;
+  lastSyncedAt: string | null;
+  stockMap: Record<string, StockItemSummary>;
+  stockItems: StockItemSummary[];
+  stockTotals: StockTotals;
+  refresh: () => Promise<void>;
+  signOut: () => Promise<void>;
+  saveSale: (sale: SaleRecord) => Promise<void>;
+  deleteSale: (sale: SaleRecord, idx: number) => Promise<void>;
+  savePurchase: (purchase: PurchaseRecord) => Promise<void>;
+  deletePurchase: (purchase: PurchaseRecord, idx: number) => Promise<void>;
+  setCustomMrp: (itemKey: string, mrp: number | null) => Promise<void>;
+  setOnlineRef: (itemKey: string, refPrice: number | null) => Promise<void>;
+  addExpense: (exp: ExpenseRecord) => Promise<void>;
+  deleteExpense: (exp: ExpenseRecord, idx: number) => Promise<void>;
+  saveLoan: (loan: LoanRecord) => Promise<void>;
+  deleteLoan: (loan: LoanRecord, idx: number) => Promise<void>;
+  addVoucher: (v: VoucherRecord) => Promise<void>;
+  deleteVoucher: (v: VoucherRecord, idx: number) => Promise<void>;
+  addMarketItem: (item: MarketCatalogItem) => Promise<void>;
+  deleteMarketItem: (item: MarketCatalogItem, idx: number) => Promise<void>;
+  updateSettings: (
+    shopProps: ShopProps,
+    pricingSettings: PricingSettings,
+    bookOpening: { cash: number; bank: number }
+  ) => Promise<void>;
+  seedNov2026Data: () => Promise<void>;
+  importBackup: (parsed: BillingDatabase) => Promise<void>;
+  exportBackup: () => void;
+  invoiceToPrint: { sale: SaleRecord; quarter?: boolean } | null;
+  setInvoiceToPrint: (val: { sale: SaleRecord; quarter?: boolean } | null) => void;
+  labelToPrint: LabelPrintTarget | null;
+  setLabelToPrint: (val: LabelPrintTarget | null) => void;
+  multiLabelOpen: boolean;
+  setMultiLabelOpen: (open: boolean) => void;
+  notify: (message: string, type?: ToastMessage['type']) => void;
+}
+
+const BillingContext = createContext<BillingContextValue | null>(null);
+
+export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
+  const [db, setDb] = useState<BillingDatabase>(createEmptyDatabase);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const notify = useCallback(
+    (message: string, type: ToastMessage['type'] = 'success') => {
+      const id = crypto.randomUUID();
+      setToasts((prev) => [...prev, { id, message, type }]);
+      setTimeout(() => dismissToast(id), 3500);
+    },
+    [dismissToast]
+  );
+
+  const [invoiceToPrint, setInvoiceToPrint] = useState<{
+    sale: SaleRecord;
+    quarter?: boolean;
+  } | null>(null);
+  const [labelToPrint, setLabelToPrint] = useState<LabelPrintTarget | null>(null);
+  const [multiLabelOpen, setMultiLabelOpen] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const loaded = await loadDatabase();
+      setDb(loaded);
+      setLastSyncedAt(new Date().toLocaleTimeString('en-IN'));
+    } finally {
+      setSyncing(false);
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setAuthLoading(false);
+      void refresh();
+      return;
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+      setAuthLoading(false);
+      if (data.session?.user) {
+        void refresh();
+      } else {
+        setLoading(false);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        void refresh();
+      } else {
+        setDb(createEmptyDatabase());
+      }
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !user) return;
+
+    const channel = supabase
+      .channel('samiksha-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+        void refresh();
+      })
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [user, refresh]);
+
+  const mutateLocal = (updater: (prev: BillingDatabase) => BillingDatabase) => {
+    setDb((prev) => {
+      const next = updater(prev);
+      saveLocalFallback(next);
+      return next;
+    });
+    setLastSyncedAt(new Date().toLocaleTimeString('en-IN'));
+  };
+
+  const signOut = async () => {
+    if (supabase) await supabase.auth.signOut();
+  };
+
+  const saveSale = async (sale: SaleRecord) => {
+    if (isSupabaseConfigured) {
+      await upsertSale(sale);
+      await refresh();
+    } else {
+      mutateLocal((prev) => {
+        const idx = sale.id ? prev.sales.findIndex((s) => s.id === sale.id) : -1;
+        const nextSales = [...prev.sales];
+        if (idx >= 0) nextSales[idx] = sale;
+        else nextSales.unshift({ ...sale, id: crypto.randomUUID() });
+        return { ...prev, sales: nextSales };
+      });
+    }
+  };
+
+  const deleteSale = async (sale: SaleRecord, idx: number) => {
+    if (isSupabaseConfigured && sale.id) {
+      await deleteSaleById(sale.id);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        sales: prev.sales.filter((_, i) => i !== idx),
+      }));
+    }
+  };
+
+  const savePurchase = async (purchase: PurchaseRecord) => {
+    if (isSupabaseConfigured) {
+      await upsertPurchase(purchase);
+      await refresh();
+    } else {
+      mutateLocal((prev) => {
+        const idx = purchase.id ? prev.purchases.findIndex((p) => p.id === purchase.id) : -1;
+        const next = [...prev.purchases];
+        if (idx >= 0) next[idx] = purchase;
+        else next.unshift({ ...purchase, id: crypto.randomUUID() });
+        return { ...prev, purchases: next };
+      });
+    }
+  };
+
+  const deletePurchase = async (purchase: PurchaseRecord, idx: number) => {
+    if (isSupabaseConfigured && purchase.id) {
+      await deletePurchaseById(purchase.id);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        purchases: prev.purchases.filter((_, i) => i !== idx),
+      }));
+    }
+  };
+
+  const setCustomMrp = async (itemKey: string, mrp: number | null) => {
+    if (isSupabaseConfigured) {
+      await upsertItemOverride(itemKey, { customMrp: mrp });
+      await refresh();
+    } else {
+      mutateLocal((prev) => {
+        const nextRates = { ...prev.customSellRates };
+        if (mrp === null) delete nextRates[itemKey];
+        else nextRates[itemKey] = mrp;
+        return { ...prev, customSellRates: nextRates };
+      });
+    }
+  };
+
+  const setOnlineRef = async (itemKey: string, refPrice: number | null) => {
+    if (isSupabaseConfigured) {
+      await upsertItemOverride(itemKey, { onlineRefPrice: refPrice });
+      await refresh();
+    } else {
+      mutateLocal((prev) => {
+        const nextRef = { ...prev.onlineRef };
+        if (refPrice === null) delete nextRef[itemKey];
+        else nextRef[itemKey] = refPrice;
+        return { ...prev, onlineRef: nextRef };
+      });
+    }
+  };
+
+  const addExpense = async (exp: ExpenseRecord) => {
+    if (isSupabaseConfigured) {
+      await insertExpense(exp);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        expenses: [{ ...exp, id: crypto.randomUUID() }, ...prev.expenses],
+      }));
+    }
+  };
+
+  const deleteExpense = async (exp: ExpenseRecord, idx: number) => {
+    if (isSupabaseConfigured && exp.id) {
+      await deleteExpenseById(exp.id);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        expenses: prev.expenses.filter((_, i) => i !== idx),
+      }));
+    }
+  };
+
+  const saveLoan = async (loan: LoanRecord) => {
+    if (isSupabaseConfigured) {
+      await upsertLoan(loan);
+      await refresh();
+    } else {
+      mutateLocal((prev) => {
+        const idx = loan.id ? prev.loans.findIndex((l) => l.id === loan.id) : -1;
+        const next = [...prev.loans];
+        if (idx >= 0) next[idx] = loan;
+        else next.unshift({ ...loan, id: crypto.randomUUID() });
+        return { ...prev, loans: next };
+      });
+    }
+  };
+
+  const deleteLoan = async (loan: LoanRecord, idx: number) => {
+    if (isSupabaseConfigured && loan.id) {
+      await deleteLoanById(loan.id);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        loans: prev.loans.filter((_, i) => i !== idx),
+      }));
+    }
+  };
+
+  const addVoucher = async (v: VoucherRecord) => {
+    if (isSupabaseConfigured) {
+      await insertVoucher(v);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        vouchers: [{ ...v, id: crypto.randomUUID() }, ...prev.vouchers],
+      }));
+    }
+  };
+
+  const deleteVoucher = async (v: VoucherRecord, idx: number) => {
+    if (isSupabaseConfigured && v.id) {
+      await deleteVoucherById(v.id);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        vouchers: prev.vouchers.filter((_, i) => i !== idx),
+      }));
+    }
+  };
+
+  const addMarketItem = async (item: MarketCatalogItem) => {
+    if (isSupabaseConfigured) {
+      await insertMarketCatalogItem(item);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        marketCatalog: [...prev.marketCatalog, { ...item, id: crypto.randomUUID() }],
+      }));
+    }
+  };
+
+  const deleteMarketItem = async (item: MarketCatalogItem, idx: number) => {
+    if (isSupabaseConfigured && item.id) {
+      await deleteMarketCatalogItemById(item.id);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        marketCatalog: prev.marketCatalog.filter((_, i) => i !== idx),
+      }));
+    }
+  };
+
+  const updateSettings = async (
+    shopProps: ShopProps,
+    pricingSettings: PricingSettings,
+    bookOpening: { cash: number; bank: number }
+  ) => {
+    if (isSupabaseConfigured) {
+      await saveShopSettings(shopProps, pricingSettings, bookOpening);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        shopProps,
+        pricingSettings,
+        bookOpening,
+      }));
+    }
+  };
+
+  const seedNov2026Data = async () => {
+    await seedBackupToCloud(EMBEDDED_BACKUP);
+    await refresh();
+  };
+
+  const importBackup = async (parsed: BillingDatabase) => {
+    await seedBackupToCloud(parsed);
+    await refresh();
+  };
+
+  const exportBackup = () => {
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date().toISOString().split('T')[0];
+    a.href = url;
+    a.download = `Samiksha_Billing_Backup_${d}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const { stockMap, items: stockItems, totals: stockTotals } = useMemo(
+    () => buildStockMap(db),
+    [db]
+  );
+
+  return (
+    <BillingContext.Provider
+      value={{
+        user,
+        authLoading,
+        isCloudMode: isSupabaseConfigured,
+        db,
+        loading,
+        syncing,
+        lastSyncedAt,
+        stockMap,
+        stockItems,
+        stockTotals,
+        refresh,
+        signOut,
+        saveSale,
+        deleteSale,
+        savePurchase,
+        deletePurchase,
+        setCustomMrp,
+        setOnlineRef,
+        addExpense,
+        deleteExpense,
+        saveLoan,
+        deleteLoan,
+        addVoucher,
+        deleteVoucher,
+        addMarketItem,
+        deleteMarketItem,
+        updateSettings,
+        seedNov2026Data,
+        importBackup,
+        exportBackup,
+        invoiceToPrint,
+        setInvoiceToPrint,
+        labelToPrint,
+        setLabelToPrint,
+        multiLabelOpen,
+        setMultiLabelOpen,
+        notify,
+      }}
+    >
+      {children}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+    </BillingContext.Provider>
+  );
+};
+
+export function useBilling() {
+  const ctx = useContext(BillingContext);
+  if (!ctx) throw new Error('useBilling must be used inside BillingProvider');
+  return ctx;
+}
