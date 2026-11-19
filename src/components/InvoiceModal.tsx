@@ -44,22 +44,31 @@ export const InvoiceModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-2 sm:p-4 overflow-y-auto print:static print:bg-white print:p-0">
       <div
-        className={`bg-white rounded-xl shadow-2xl w-full p-6 print:shadow-none print:rounded-none print:p-0 ${
+        className={`bg-white rounded-xl shadow-2xl w-full p-3.5 sm:p-6 print:shadow-none print:rounded-none print:p-0 my-2 sm:my-4 ${
           quarter ? 'max-w-[420px]' : 'max-w-3xl'
         }`}
       >
         {/* Action Bar */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-200">
-          <h3 className="text-sm font-bold text-slate-800">
-            {quarter ? '1/4 Page Bill Preview (A6)' : 'Retail Tax Invoice Preview (A4)'}
-          </h3>
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 sm:pb-4 mb-3 sm:mb-4 border-b border-slate-200">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-800">
+              {quarter ? '1/4 Page Bill Preview (A6)' : 'Retail Tax Invoice Preview (A4)'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setInvoiceToPrint(null)}
+              className="sm:hidden p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer min-h-[38px] sm:min-h-0"
             >
               <Printer className="w-3.5 h-3.5" />
               Print Bill
@@ -67,15 +76,15 @@ export const InvoiceModal: React.FC = () => {
             <button
               type="button"
               onClick={handleWhatsApp}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer min-h-[38px] sm:min-h-0"
             >
               <Share2 className="w-3.5 h-3.5" />
-              Send on WhatsApp
+              WhatsApp
             </button>
             <button
               type="button"
               onClick={() => setInvoiceToPrint(null)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
               Close

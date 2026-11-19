@@ -193,20 +193,20 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
   return (
     <div className="space-y-5">
       {/* Quick Actions & Daily Counter Bar */}
-      <div className="ui-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-white via-white to-slate-50/80">
-        <div className="flex items-center gap-3.5">
-          <div className="hidden sm:flex w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 items-center justify-center shrink-0">
+      <div className="ui-card p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 bg-gradient-to-r from-white via-white to-slate-50/80">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
             <Receipt className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-blue-600">
                 Daily Billing Desk
               </span>
               <span className="text-xs text-slate-300">•</span>
-              <span className="text-xs font-mono-code font-medium text-slate-500">{today}</span>
+              <span className="text-[11px] sm:text-xs font-mono-code font-medium text-slate-500">{today}</span>
             </div>
-            <div className="text-sm sm:text-base font-semibold text-slate-800 mt-0.5">
+            <div className="text-xs sm:text-base font-semibold text-slate-800 mt-0.5">
               Today&apos;s Counter:{' '}
               <span className="font-bold text-slate-900">{todayBills} bills</span> ·{' '}
               <span className="font-extrabold text-emerald-700 tabular-nums">
@@ -216,70 +216,78 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => onNavigate?.('sales')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
           >
-            <Receipt className="w-3.5 h-3.5" /> + New Sale Bill
+            <Receipt className="w-3.5 h-3.5" /> + New Bill
           </button>
           <button
             type="button"
             onClick={() => onNavigate?.('purchases')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition cursor-pointer"
           >
-            <ShoppingBag className="w-3.5 h-3.5 text-blue-600" /> + Add Purchase
+            <ShoppingBag className="w-3.5 h-3.5 text-blue-600" /> + Purchase
           </button>
           <button
             type="button"
             onClick={() => setMultiLabelOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50/80 hover:bg-amber-100 text-amber-950 text-xs font-bold transition cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-lg border border-amber-300 bg-amber-50/80 hover:bg-amber-100 text-amber-950 text-xs font-bold transition cursor-pointer"
           >
-            <Printer className="w-3.5 h-3.5 text-amber-700" /> Print Labels
+            <Printer className="w-3.5 h-3.5 text-amber-700" /> Labels
           </button>
-          {pendingBillsCount > 0 && (
+          {pendingBillsCount > 0 ? (
             <button
               type="button"
               onClick={() => onNavigate?.('receivables')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold transition cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold transition cursor-pointer"
             >
-              <Clock className="w-3.5 h-3.5 text-rose-600" /> {pendingBillsCount} Pending Dues
+              <Clock className="w-3.5 h-3.5 text-rose-600" /> {pendingBillsCount} Dues
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate?.('pricing')}
+              className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold sm:hidden cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5 text-slate-500" /> Inventory
             </button>
           )}
         </div>
       </div>
 
-      {/* 8-Card Executive Financial Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {/* 8-Card Executive Financial Grid (Optimized for Mobile 2-Cols) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
             <div
               key={k.label}
               onClick={() => onNavigate?.(k.tab)}
-              className={`group ui-card border-t-3 ${k.accent} p-4 hover:border-slate-300 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between`}
+              className={`group ui-card border-t-3 ${k.accent} p-3 sm:p-4 hover:border-slate-300 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between`}
             >
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <h4 className="text-xs font-semibold text-slate-500 leading-snug">{k.label}</h4>
+              <div className="flex items-start justify-between gap-1.5 mb-1 sm:mb-2">
+                <h4 className="text-[11px] sm:text-xs font-semibold text-slate-500 leading-tight line-clamp-2">{k.label}</h4>
                 <div
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${k.iconBg}`}
+                  className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${k.iconBg}`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 </div>
               </div>
               <div>
                 <div
-                  className={`text-xl font-extrabold tracking-tight tabular-nums ${
+                  className={`text-sm sm:text-xl font-extrabold tracking-tight tabular-nums ${
                     k.text || 'text-slate-900'
                   }`}
                 >
                   {k.val}
                 </div>
                 {k.sub && (
-                  <div className="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-100 text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between mt-1 sm:mt-1.5 pt-1 sm:pt-1.5 border-t border-slate-100 text-[10px] sm:text-[11px] text-slate-500">
                     <span className="truncate">{k.sub}</span>
-                    <ArrowUpRight className="w-3 h-3 text-slate-300 group-hover:text-blue-600 transition-colors shrink-0" />
+                    <ArrowUpRight className="w-3 h-3 text-slate-300 group-hover:text-blue-600 transition-colors shrink-0 hidden sm:inline" />
                   </div>
                 )}
               </div>

@@ -236,18 +236,18 @@ export const LabelModals: React.FC = () => {
               />
             </div>
 
-            <div className="flex flex-wrap gap-2 justify-center pt-1">
+            <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1 w-full">
               <button
                 type="button"
                 onClick={() => setPrintMode('thermal')}
-                className="px-3.5 py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer min-h-[42px] sm:min-h-0 text-center"
               >
                 Print - Thermal ({thermalQty} Label{thermalQty === 1 ? '' : 's'})
               </button>
               <button
                 type="button"
                 onClick={() => setPrintMode('a4')}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold cursor-pointer min-h-[42px] sm:min-h-0 text-center"
               >
                 Print - A4 Sheet (32 Labels)
               </button>
@@ -257,7 +257,7 @@ export const LabelModals: React.FC = () => {
                   setLabelToPrint(null);
                   setMultiLabelOpen(true);
                 }}
-                className="px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer min-h-[42px] sm:min-h-0 text-center"
               >
                 Multi-Item Labels
               </button>

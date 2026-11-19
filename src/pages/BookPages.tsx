@@ -188,7 +188,7 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
+              className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-2xs transition cursor-pointer min-h-[42px] sm:min-h-0"
             >
               {saving ? 'Saving...' : `Save Voucher to ${isCash ? 'Cash Book' : 'Bank Book'}`}
             </button>

@@ -463,11 +463,11 @@ export const LoansPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
+              className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-2xs transition cursor-pointer min-h-[42px] sm:min-h-0"
             >
               {saving ? 'Saving...' : editingId ? 'Update Loan Entry' : 'Save Loan Entry'}
             </button>
@@ -475,7 +475,7 @@ export const LoansPage: React.FC = () => {
               <button
                 type="button"
                 onClick={resetForm}
-                className="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold cursor-pointer"
+                className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg border border-slate-300 bg-white text-xs font-semibold cursor-pointer min-h-[42px] sm:min-h-0"
               >
                 Cancel Edit
               </button>

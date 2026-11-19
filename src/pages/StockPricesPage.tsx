@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Edit2, Info, Printer, Search, Tags } from 'lucide-react';
+import { AlertTriangle, Edit2, Info, LayoutGrid, List, Printer, Search, Tags } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt } from '../core/formatters';
 
@@ -18,6 +18,7 @@ export const StockPricesPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [filterChip, setFilterChip] = useState<StockFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [mobileView, setMobileView] = useState<'cards' | 'table'>('cards');
 
   const categories = useMemo(
     () =>
@@ -126,21 +127,21 @@ export const StockPricesPage: React.FC = () => {
               Showing {filtered.length} of {stockItems.length} stock varieties
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+            <div className="relative w-full sm:w-56">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search item or category..."
-                className="ui-input pl-8 w-56 text-xs"
+                className="ui-input !pl-10 w-full text-xs"
               />
             </div>
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="ui-input w-auto text-xs font-medium"
+              className="ui-input w-full sm:w-44 text-xs font-medium"
             >
               <option value="ALL">All Categories</option>
               {categories.map((c) => (
@@ -152,37 +153,179 @@ export const StockPricesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setMultiLabelOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#161D2E] hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition cursor-pointer"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#161D2E] hover:bg-slate-800 text-white text-xs font-bold shadow-2xs transition cursor-pointer min-h-[40px] sm:min-h-0 shrink-0"
             >
               <Tags className="w-3.5 h-3.5" /> Multi-Item Labels
             </button>
           </div>
         </div>
 
-        {/* Filter Chips */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {[
-            { id: 'all' as StockFilter, label: `All Items (${counts.all})` },
-            { id: 'low' as StockFilter, label: `Low Stock ≤ 2 (${counts.low})` },
-            { id: 'warning' as StockFilter, label: `Price Warnings (${counts.warning})` },
-            { id: 'custom' as StockFilter, label: `Custom MRP (${counts.custom})` },
-          ].map((chip) => (
+        {/* Filter Chips & Mobile View Switch */}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+          <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 touch-pan-x text-xs">
+            {[
+              { id: 'all' as StockFilter, label: `All (${counts.all})` },
+              { id: 'low' as StockFilter, label: `Low Stock (${counts.low})` },
+              { id: 'warning' as StockFilter, label: `Price Alert (${counts.warning})` },
+              { id: 'custom' as StockFilter, label: `Custom MRP (${counts.custom})` },
+            ].map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setFilterChip(chip.id)}
+                className={`px-3 py-1.5 rounded-full font-semibold border transition cursor-pointer whitespace-nowrap shrink-0 text-xs ${
+                  filterChip === chip.id
+                    ? 'bg-[#1A56DB] text-white border-[#1A56DB] shadow-2xs'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
+          {/* View Toggle on Mobile */}
+          <div className="flex sm:hidden items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 shrink-0">
             <button
-              key={chip.id}
               type="button"
-              onClick={() => setFilterChip(chip.id)}
-              className={`px-3 py-1.5 rounded-full font-semibold border transition cursor-pointer ${
-                filterChip === chip.id
-                  ? 'bg-[#1A56DB] text-white border-[#1A56DB] shadow-2xs'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              onClick={() => setMobileView('cards')}
+              className={`p-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                mobileView === 'cards' ? 'bg-white shadow-2xs text-blue-700' : 'text-slate-500'
               }`}
+              title="Card View"
             >
-              {chip.label}
+              <LayoutGrid className="w-4 h-4" />
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setMobileView('table')}
+              className={`p-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                mobileView === 'table' ? 'bg-white shadow-2xs text-blue-700' : 'text-slate-500'
+              }`}
+              title="Table View"
+            >
+              <List className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="overflow-auto max-h-[68vh] border border-slate-200 rounded-xl">
+        {/* Mobile Responsive Cards View */}
+        {mobileView === 'cards' && (
+          <div className="sm:hidden space-y-3">
+            {filtered.length === 0 ? (
+              <div className="p-8 text-center text-slate-500 bg-white border border-slate-200 rounded-xl text-xs">
+                No matching stock items found.
+              </div>
+            ) : (
+              filtered.map((st, idx) => (
+                <div
+                  key={st.item}
+                  className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-[10px] font-bold text-slate-400 font-mono-code shrink-0">
+                          #{idx + 1}
+                        </span>
+                        <h4 className="font-bold text-slate-900 text-sm truncate">{st.item}</h4>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">{st.category}</div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${
+                        st.inStock <= 2
+                          ? 'bg-rose-100 text-rose-800'
+                          : 'bg-emerald-50 text-emerald-800 border border-emerald-200/60'
+                      }`}
+                    >
+                      {st.inStock} pcs
+                    </span>
+                  </div>
+
+                  {/* Pricing Grid */}
+                  <div className="grid grid-cols-2 gap-2 bg-slate-50/90 border border-slate-100 p-2.5 rounded-lg text-xs">
+                    <div>
+                      <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                        Our Price
+                      </span>
+                      <span className="text-base font-extrabold text-emerald-800 tabular-nums">
+                        {fmt(st.ourPrice)}
+                      </span>
+                      <div className="text-[10px] text-emerald-700 font-medium">
+                        Profit: {fmt(st.profitUnit)} ({st.marginPct.toFixed(0)}%)
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 uppercase font-bold block">
+                        Retail MRP
+                      </span>
+                      <span className="text-sm font-bold text-slate-900 tabular-nums">
+                        {fmt(st.mrp)}
+                      </span>
+                      <div className="text-[10px] text-slate-500">
+                        Cost: {fmt(st.avgCost)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions & Online Ref */}
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-slate-500">Online:</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        defaultValue={st.onlineRef > 0 || st.onlineCustom ? st.onlineRef : ''}
+                        placeholder="0"
+                        onFocus={(e) => e.target.select()}
+                        onBlur={async (e) => {
+                          const v = e.target.value.trim();
+                          await setOnlineRef(
+                            st.item,
+                            v === '' ? null : Math.max(0, Number(v) || 0)
+                          );
+                        }}
+                        className={`w-16 px-2 py-1 text-right rounded-md bg-white text-xs tabular-nums ${
+                          st.onlineCustom
+                            ? 'border-2 border-slate-900 font-bold'
+                            : 'border border-slate-300'
+                        }`}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLabelToPrint({
+                            item: st.item,
+                            category: st.category,
+                            mrp: st.mrp,
+                            ourPrice: st.ourPrice,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5 text-amber-700" /> Label
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleEditMrp(st.item, st.mrp)}
+                        className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+                        title="Edit MRP"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        <div className={`overflow-auto max-h-[68vh] border border-slate-200 rounded-xl ${mobileView === 'cards' ? 'hidden sm:block' : 'block'}`}>
           <table className="ui-table">
             <thead className="sticky top-0 z-10 shadow-2xs">
               <tr>

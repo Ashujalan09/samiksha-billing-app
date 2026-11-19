@@ -243,7 +243,7 @@ export const SalesBillingPage: React.FC = () => {
               <div className="col-span-1 text-center" />
             </div>
 
-            <div className="divide-y divide-slate-200/70 p-3 space-y-2.5 sm:space-y-0">
+            <div className="divide-y divide-slate-200/70 p-2.5 sm:p-3 space-y-3 sm:space-y-0">
               {items.map((it, idx) => {
                 const lineTotal = Number(it.qty || 0) * Number(it.price || 0);
                 const stockInfo = it.item.trim() ? stockMap[it.item.trim()] : undefined;
@@ -251,18 +251,36 @@ export const SalesBillingPage: React.FC = () => {
                 return (
                   <div
                     key={idx}
-                    className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-start sm:items-center pt-2.5 first:pt-0"
+                    className="bg-white sm:bg-transparent p-3 sm:p-0 rounded-xl sm:rounded-none border sm:border-0 border-slate-200/80 shadow-2xs sm:shadow-none space-y-2.5 sm:space-y-0 sm:grid sm:grid-cols-12 sm:gap-2.5 sm:items-center pt-3 sm:pt-2.5 first:pt-0"
                   >
+                    {/* Item Name & Delete Button (Mobile Card Header) */}
                     <div className="sm:col-span-5">
-                      <input
-                        type="text"
-                        placeholder="Type or select item name..."
-                        list="stockItemList"
-                        required
-                        value={it.item}
-                        onChange={(e) => handleItemNameChange(idx, e.target.value)}
-                        className="ui-input"
-                      />
+                      <div className="flex items-center gap-2">
+                        <span className="sm:hidden text-[11px] font-bold text-slate-400 font-mono-code shrink-0">
+                          #{idx + 1}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <input
+                            type="text"
+                            placeholder="Type or select item name..."
+                            list="stockItemList"
+                            required
+                            value={it.item}
+                            onChange={(e) => handleItemNameChange(idx, e.target.value)}
+                            className="ui-input font-medium"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={items.length === 1}
+                          onClick={() => updateItems(items.filter((_, i) => i !== idx))}
+                          className="sm:hidden p-2 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 active:bg-rose-100 disabled:opacity-20 transition cursor-pointer shrink-0"
+                          title="Remove item"
+                          aria-label="Remove item"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
                       {stockInfo && (
                         <div className="flex items-center gap-2 mt-1 px-1 text-[11px]">
                           <span
@@ -279,6 +297,8 @@ export const SalesBillingPage: React.FC = () => {
                         </div>
                       )}
                     </div>
+
+                    {/* Category */}
                     <div className="sm:col-span-2">
                       <input
                         type="text"
@@ -290,45 +310,64 @@ export const SalesBillingPage: React.FC = () => {
                           next[idx] = { ...next[idx], category: e.target.value };
                           setItems(next);
                         }}
-                        className="ui-input"
+                        className="ui-input text-slate-600"
                       />
                     </div>
-                    <div className="sm:col-span-1">
-                      <input
-                        type="number"
-                        min={1}
-                        placeholder="0"
-                        required
-                        value={it.qty === 0 ? '' : it.qty}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => {
-                          const next = [...items];
-                          next[idx] = { ...next[idx], qty: e.target.value === '' ? 0 : Number(e.target.value) };
-                          updateItems(next);
-                        }}
-                        className="ui-input text-right tabular-nums"
-                      />
+
+                    {/* Qty, Rate, Total Grid (3-Cols on Mobile) */}
+                    <div className="grid grid-cols-3 sm:contents gap-2 items-end sm:items-center">
+                      <div className="sm:col-span-1">
+                        <label className="sm:hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                          Qty
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="0"
+                          required
+                          value={it.qty === 0 ? '' : it.qty}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => {
+                            const next = [...items];
+                            next[idx] = { ...next[idx], qty: e.target.value === '' ? 0 : Number(e.target.value) };
+                            updateItems(next);
+                          }}
+                          className="ui-input text-center sm:text-right tabular-nums font-semibold"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="sm:hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                          Rate (₹)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="0"
+                          required
+                          value={it.price === 0 ? '' : it.price}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => {
+                            const next = [...items];
+                            next[idx] = { ...next[idx], price: e.target.value === '' ? 0 : Number(e.target.value) };
+                            updateItems(next);
+                          }}
+                          className="ui-input text-right font-semibold tabular-nums"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-1 text-right">
+                        <label className="sm:hidden text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                          Total
+                        </label>
+                        <div className="text-xs font-extrabold text-slate-900 tabular-nums py-2 sm:py-0 px-1 bg-slate-100 sm:bg-transparent rounded-lg sm:rounded-none">
+                          {fmt(lineTotal)}
+                        </div>
+                      </div>
                     </div>
-                    <div className="sm:col-span-2">
-                      <input
-                        type="number"
-                        step="0.01"
-                        placeholder="0"
-                        required
-                        value={it.price === 0 ? '' : it.price}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => {
-                          const next = [...items];
-                          next[idx] = { ...next[idx], price: e.target.value === '' ? 0 : Number(e.target.value) };
-                          updateItems(next);
-                        }}
-                        className="ui-input text-right font-semibold tabular-nums"
-                      />
-                    </div>
-                    <div className="sm:col-span-1 text-right text-xs font-bold text-slate-800 tabular-nums px-1">
-                      {fmt(lineTotal)}
-                    </div>
-                    <div className="sm:col-span-1 flex justify-end sm:justify-center">
+
+                    {/* Desktop Remove Button */}
+                    <div className="hidden sm:flex sm:col-span-1 justify-center">
                       <button
                         type="button"
                         disabled={items.length === 1}
@@ -356,7 +395,7 @@ export const SalesBillingPage: React.FC = () => {
                 onClick={() =>
                   updateItems([...items, { item: '', category: '', qty: 1, price: 0 }])
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-blue-700 transition cursor-pointer"
+                className="w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-3.5 py-2.5 sm:py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-blue-700 transition cursor-pointer min-h-[40px] sm:min-h-0"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Another Item Line
               </button>
@@ -364,7 +403,7 @@ export const SalesBillingPage: React.FC = () => {
           </div>
 
           {/* Settlement & Summary Footer */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-slate-50/90 border border-slate-200/90 p-4 rounded-xl">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-center bg-slate-50/90 border border-slate-200/90 p-3.5 sm:p-4 rounded-xl">
             <div className="lg:col-span-4">
               <label className="ui-label">Bill Discount (₹)</label>
               <input
@@ -397,16 +436,16 @@ export const SalesBillingPage: React.FC = () => {
                 className="ui-input font-bold text-emerald-700 tabular-nums"
               />
             </div>
-            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col justify-between items-end gap-1 lg:text-right border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-200">
-              <div className="text-xs text-slate-500 space-x-3 tabular-nums">
+            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col justify-between items-start sm:items-end gap-1.5 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-200">
+              <div className="text-xs text-slate-500 space-x-3 tabular-nums w-full flex justify-between sm:justify-end">
                 <span>Subtotal: {fmt(subtotal)}</span>
                 {currentDue > 0.01 && (
                   <span className="text-rose-700 font-bold">Due: {fmt(currentDue)}</span>
                 )}
               </div>
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-2">
-                  Net Bill Amount
+              <div className="w-full flex items-baseline justify-between sm:justify-end gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Net Bill
                 </span>
                 <span className="text-2xl font-black text-slate-900 tabular-nums">
                   {fmt(autoNet)}
@@ -415,11 +454,11 @@ export const SalesBillingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+              className="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-3 sm:py-2.5 rounded-xl sm:rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer min-h-[46px]"
             >
               <Printer className="w-4 h-4" />
               {saving ? 'Saving...' : editingId ? 'Update Sales Bill' : 'Save & Print Bill'}
@@ -428,7 +467,7 @@ export const SalesBillingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={resetForm}
-                className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer"
+                className="w-full sm:w-auto justify-center px-4 py-3 sm:py-2.5 rounded-xl sm:rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer min-h-[46px]"
               >
                 Cancel Edit
               </button>

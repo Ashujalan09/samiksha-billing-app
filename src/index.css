@@ -21,10 +21,37 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Safe area helpers */
+  .pb-safe {
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.5rem);
+  }
+
+  .pt-safe {
+    padding-top: max(env(safe-area-inset-top, 0px), 0.5rem);
+  }
+
+  /* Mobile horizontal scroll without ugly scrollbar track */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
   input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
     transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  }
+
+  /* Mobile touch active state feedback */
+  @media (hover: none) and (pointer: coarse) {
+    button:active,
+    .cursor-pointer:active {
+      opacity: 0.88;
+      transform: scale(0.985);
+    }
   }
 
   input:not([type="checkbox"]):not([type="radio"]):focus,
@@ -117,13 +144,24 @@
 
 .ui-input {
   width: 100%;
-  padding: 0.45rem 0.75rem;
-  font-size: 0.8125rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.25rem;
   color: #0F172A;
   background-color: #FFFFFF;
   border: 1px solid #CBD5E1;
   border-radius: 0.5rem;
+  min-height: 38px;
+}
+
+@media (max-width: 640px) {
+  .ui-input {
+    /* 16px font-size prevents iOS Safari auto-zoom when tapping inputs */
+    font-size: 1rem;
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+    min-height: 42px;
+  }
 }
 
 .ui-input::placeholder,
