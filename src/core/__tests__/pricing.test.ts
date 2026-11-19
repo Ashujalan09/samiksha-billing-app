@@ -1,15 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import {
+  distributeOtherCharges,
   getBestSellingRate,
   getMRPFromAvgCost,
   getPurchaseLineTotal,
   getSmartPriceInfo,
   isInnerwear,
 } from '../pricing';
-import { buildPartnerLoanSummary, buildPartyLedger, buildStockMap } from '../ledger';
+import { buildPartnerLoanSummary, buildPartyLedger, buildStockMap, getPurchaseTotal } from '../ledger';
 import { EMBEDDED_BACKUP } from '../seedData';
 
 describe('Samiksha Pricing Engine (Brief Section 3 & 5)', () => {
+  it('distributes other charges proportionately across all purchase bill lines', () => {
+    const items = [
+      { qty: 10, rate: 300, discount: 0, gstRate: 0 }, // 3000
+      { qty: 10, rate: 100, discount: 0, gstRate: 0 }, // 1000
+    ];
+    // Total items cost = 4000. Other charges = 200 (e.g. freight).
+    const allocated = distributeOtherCharges(items, 200);
+    expect(allocated[0]).toBe(150);
+    expect(allocated[1]).toBe(50);
+  });
+
+  it('allocates other charges into inventory landed cost and purchase total', () => {
+    const customDb = {
+      ...EMBEDDED_BACKUP,
+      purchases: [
+        {
+          id: 'test-p1',
+          date: '2026-11-19',
+          supplier: 'Test Vendor',
+          gstin: '',
+          invoiceNo: 'INV-TEST-1',
+          mode: 'Bank',
+          otherCharges: 100,
+          items: [
+            { item: 'Custom Item A', category: 'General', qty: 10, rate: 100, gstRate: 0, discount: 0 }, // 1000 base + 50 other = 1050 / 10 = 105/pc
+            { item: 'Custom Item B', category: 'General', qty: 5, rate: 200, gstRate: 0, discount: 0 },  // 1000 base + 50 other = 1050 / 5 = 210/pc
+          ],
+        },
+      ],
+      sales: [],
+    };
+
+    expect(getPurchaseTotal(customDb.purchases[0])).toBe(2100);
+    const { stockMap } = buildStockMap(customDb);
+    expect(stockMap['Custom Item A'].totalCost).toBe(1050);
+    expect(stockMap['Custom Item A'].avgCost).toBe(105);
+    expect(stockMap['Custom Item B'].totalCost).toBe(1050);
+    expect(stockMap['Custom Item B'].avgCost).toBe(210);
+  });
   it('detects innerwear by whole word only (Braso saree is NOT innerwear)', () => {
     expect(isInnerwear('Saree', 'Braso')).toBe(false);
     expect(isInnerwear('Sports Bra', '777 Bra 28/40 (150)')).toBe(true);

@@ -147,23 +147,33 @@ export async function loadDatabase(): Promise<BillingDatabase> {
   }));
   sales.sort((a, b) => parseBillNum(b.billNo) - parseBillNum(a.billNo));
 
-  const purchases: PurchaseRecord[] = (purchasesRes.data || []).map((r: any) => ({
-    id: r.id,
-    date: r.purchase_date,
-    supplier: r.supplier,
-    gstin: r.gstin || '',
-    invoiceNo: r.invoice_no,
-    mode: r.mode || 'Bank',
-    items: (r.purchase_items || []).map((it: any) => ({
-      id: it.id,
-      item: it.item_name,
-      category: it.category,
-      qty: Number(it.qty || 0),
-      rate: Number(it.rate || 0),
-      gstRate: Number(it.gst_rate || 0),
-      discount: Number(it.discount || 0),
-    })),
-  }));
+  const purchases: PurchaseRecord[] = (purchasesRes.data || []).map((r: any) => {
+    let mode = r.mode || 'Bank';
+    let otherCharges = Number(r.other_charges || 0);
+    if (!otherCharges && typeof mode === 'string' && mode.includes('||oc:')) {
+      const parts = mode.split('||oc:');
+      mode = parts[0];
+      otherCharges = Number(parts[1] || 0);
+    }
+    return {
+      id: r.id,
+      date: r.purchase_date,
+      supplier: r.supplier,
+      gstin: r.gstin || '',
+      invoiceNo: r.invoice_no,
+      mode,
+      otherCharges,
+      items: (r.purchase_items || []).map((it: any) => ({
+        id: it.id,
+        item: it.item_name,
+        category: it.category,
+        qty: Number(it.qty || 0),
+        rate: Number(it.rate || 0),
+        gstRate: Number(it.gst_rate || 0),
+        discount: Number(it.discount || 0),
+      })),
+    };
+  });
 
   const customSellRates: Record<string, number> = {};
   const onlineRef: Record<string, number> = {};
@@ -294,33 +304,73 @@ export async function deleteSaleById(id: string): Promise<void> {
 export async function upsertPurchase(purchase: PurchaseRecord): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
   let purchaseId = purchase.id;
+  const oc = Number(purchase.otherCharges || 0);
+
+  const basePayload: Record<string, any> = {
+    purchase_date: purchase.date,
+    supplier: purchase.supplier,
+    gstin: purchase.gstin,
+    invoice_no: purchase.invoiceNo,
+    mode: purchase.mode || 'Bank',
+  };
+
   if (purchaseId) {
-    const { error } = await supabase
-      .from('purchases')
-      .update({
-        purchase_date: purchase.date,
-        supplier: purchase.supplier,
-        gstin: purchase.gstin,
-        invoice_no: purchase.invoiceNo,
-        mode: purchase.mode || 'Bank',
-      })
-      .eq('id', purchaseId);
-    if (error) throw error;
+    let updateSuccess = false;
+    if (oc >= 0) {
+      const { error: ocErr } = await supabase
+        .from('purchases')
+        .update({
+          ...basePayload,
+          other_charges: oc,
+        })
+        .eq('id', purchaseId);
+      if (!ocErr) {
+        updateSuccess = true;
+      }
+    }
+
+    if (!updateSuccess) {
+      const fallbackMode = oc > 0 ? `${purchase.mode || 'Bank'}||oc:${oc}` : (purchase.mode || 'Bank');
+      const { error } = await supabase
+        .from('purchases')
+        .update({
+          ...basePayload,
+          mode: fallbackMode,
+        })
+        .eq('id', purchaseId);
+      if (error) throw error;
+    }
     await supabase.from('purchase_items').delete().eq('purchase_id', purchaseId);
   } else {
-    const { data, error } = await supabase
-      .from('purchases')
-      .insert({
-        purchase_date: purchase.date,
-        supplier: purchase.supplier,
-        gstin: purchase.gstin,
-        invoice_no: purchase.invoiceNo,
-        mode: purchase.mode || 'Bank',
-      })
-      .select('id')
-      .single();
-    if (error) throw error;
-    purchaseId = data.id;
+    let insertData: any = null;
+    if (oc >= 0) {
+      const { data, error: ocErr } = await supabase
+        .from('purchases')
+        .insert({
+          ...basePayload,
+          other_charges: oc,
+        })
+        .select('id')
+        .single();
+      if (!ocErr && data) {
+        insertData = data;
+      }
+    }
+
+    if (!insertData) {
+      const fallbackMode = oc > 0 ? `${purchase.mode || 'Bank'}||oc:${oc}` : (purchase.mode || 'Bank');
+      const { data, error } = await supabase
+        .from('purchases')
+        .insert({
+          ...basePayload,
+          mode: fallbackMode,
+        })
+        .select('id')
+        .single();
+      if (error) throw error;
+      insertData = data;
+    }
+    purchaseId = insertData.id;
   }
 
   if (purchase.items.length > 0 && purchaseId) {

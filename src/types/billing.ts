@@ -63,6 +63,7 @@ export interface PurchaseRecord {
   invoiceNo: string;
   mode?: string;
   items: PurchaseItem[];
+  otherCharges?: number;
 }
 
 export interface ExpenseRecord {

@@ -253,7 +253,8 @@ export const StockPricesPage: React.FC = () => {
                         min={0}
                         step={1}
                         defaultValue={st.onlineRef > 0 || st.onlineCustom ? st.onlineRef : ''}
-                        placeholder="none"
+                        placeholder="0"
+                        onFocus={(e) => e.target.select()}
                         onBlur={async (e) => {
                           const v = e.target.value.trim();
                           await setOnlineRef(

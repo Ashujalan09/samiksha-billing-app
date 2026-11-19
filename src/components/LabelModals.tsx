@@ -228,7 +228,9 @@ export const LabelModals: React.FC = () => {
                 type="number"
                 min={1}
                 max={100}
-                value={thermalQty}
+                placeholder="0"
+                value={thermalQty === 0 ? '' : thermalQty}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => setThermalQty(Math.max(1, Number(e.target.value || 1)))}
                 className="w-16 px-2 py-1 text-center font-bold border border-slate-300 rounded-lg tabular-nums"
               />
@@ -346,7 +348,9 @@ export const LabelModals: React.FC = () => {
                             type="number"
                             min={0}
                             max={100}
-                            value={qtyMap[it.item] || 0}
+                            placeholder="0"
+                            value={qtyMap[it.item] === 0 || !qtyMap[it.item] ? '' : qtyMap[it.item]}
+                            onFocus={(e) => e.target.select()}
                             onChange={(e) =>
                               setQtyMap({
                                 ...qtyMap,

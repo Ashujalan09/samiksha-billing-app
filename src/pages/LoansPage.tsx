@@ -353,7 +353,9 @@ export const LoansPage: React.FC = () => {
                 min="0.01"
                 step="0.01"
                 required
+                placeholder="0"
                 value={amount}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => setAmount(e.target.value)}
                 className="ui-input tabular-nums"
               />
@@ -403,7 +405,9 @@ export const LoansPage: React.FC = () => {
                 <input
                   type="number"
                   min={1}
+                  placeholder="0"
                   value={emiMonths}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setEmiMonths(e.target.value)}
                   className="ui-input tabular-nums"
                 />
@@ -413,7 +417,9 @@ export const LoansPage: React.FC = () => {
                 <input
                   type="number"
                   step="0.01"
+                  placeholder="0"
                   value={emiAmount}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => setEmiAmount(e.target.value)}
                   className="ui-input tabular-nums"
                 />

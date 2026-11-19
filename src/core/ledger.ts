@@ -7,6 +7,7 @@ import type {
   VoucherRecord,
 } from '../types/billing';
 import {
+  distributeOtherCharges,
   getBestSellingRate,
   getMRPFromAvgCost,
   getOnlineRefInfo,
@@ -54,11 +55,12 @@ export function getSalePendingAmount(s: SaleRecord): number {
 }
 
 export function getPurchaseTotal(p: PurchaseRecord): number {
-  return (p.items || []).reduce(
+  const itemsSum = (p.items || []).reduce(
     (sum, pi) =>
       sum + getPurchaseLineTotal(pi.qty, pi.rate, Number(pi.discount || 0), pi.gstRate),
     0
   );
+  return itemsSum + Number(p.otherCharges || 0);
 }
 
 export function buildStockMap(db: BillingDatabase): {
@@ -72,20 +74,22 @@ export function buildStockMap(db: BillingDatabase): {
   > = {};
 
   for (const p of db.purchases || []) {
-    for (const pi of p.items || []) {
+    const allocated = distributeOtherCharges(p.items || [], Number(p.otherCharges || 0));
+    (p.items || []).forEach((pi, idx) => {
       const key = (pi.item || '').trim();
-      if (!key) continue;
+      if (!key) return;
       if (!raw[key]) {
         raw[key] = { item: key, category: pi.category, bought: 0, sold: 0, totalCost: 0 };
       }
       raw[key].bought += Number(pi.qty || 0);
-      raw[key].totalCost += getPurchaseLineTotal(
+      const lineCost = getPurchaseLineTotal(
         pi.qty,
         pi.rate,
         Number(pi.discount || 0),
         pi.gstRate
       );
-    }
+      raw[key].totalCost += lineCost + (allocated[idx] || 0);
+    });
   }
 
   for (const s of db.sales || []) {

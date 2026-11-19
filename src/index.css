@@ -126,8 +126,12 @@
   border-radius: 0.5rem;
 }
 
-.ui-input::placeholder {
-  color: #94A3B8;
+.ui-input::placeholder,
+input::placeholder,
+textarea::placeholder,
+::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1 !important;
 }
 
 .ui-label {

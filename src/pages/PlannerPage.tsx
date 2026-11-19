@@ -120,8 +120,10 @@ export const PlannerPage: React.FC = () => {
             <label className="ui-label">Total Budget (₹)</label>
             <input
               type="number"
-              value={budget}
-              onChange={(e) => setBudget(Number(e.target.value || 0))}
+              placeholder="0"
+              value={budget === 0 ? '' : budget}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setBudget(e.target.value === '' ? 0 : Number(e.target.value))}
               className="ui-input tabular-nums"
             />
           </div>
@@ -129,8 +131,10 @@ export const PlannerPage: React.FC = () => {
             <label className="ui-label">Avg Cost / Unit (₹)</label>
             <input
               type="number"
-              value={rate}
-              onChange={(e) => setRate(Number(e.target.value || 0))}
+              placeholder="0"
+              value={rate === 0 ? '' : rate}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setRate(e.target.value === '' ? 0 : Number(e.target.value))}
               className="ui-input tabular-nums"
             />
           </div>
@@ -138,8 +142,10 @@ export const PlannerPage: React.FC = () => {
             <label className="ui-label">Purchase GST (%)</label>
             <input
               type="number"
-              value={gst}
-              onChange={(e) => setGst(Number(e.target.value || 0))}
+              placeholder="0"
+              value={gst === 0 ? '' : gst}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setGst(e.target.value === '' ? 0 : Number(e.target.value))}
               className="ui-input tabular-nums"
             />
           </div>
@@ -148,8 +154,10 @@ export const PlannerPage: React.FC = () => {
             <input
               type="number"
               step="0.05"
-              value={mult}
-              onChange={(e) => setMult(Number(e.target.value || 1))}
+              placeholder="0"
+              value={mult === 0 ? '' : mult}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setMult(e.target.value === '' ? 0 : Number(e.target.value))}
               className="ui-input tabular-nums"
             />
           </div>

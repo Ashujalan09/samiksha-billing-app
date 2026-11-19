@@ -3,6 +3,7 @@ import { Edit2, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate } from '../core/formatters';
 import {
+  distributeOtherCharges,
   getBestSellingRate,
   getMRPFromPurchase,
   getPurchaseLineTotal,
@@ -19,6 +20,7 @@ export const PurchasesPage: React.FC = () => {
   const [supplier, setSupplier] = useState('');
   const [gstin, setGstin] = useState('');
   const [invoiceNo, setInvoiceNo] = useState('');
+  const [otherCharges, setOtherCharges] = useState(0);
   const [items, setItems] = useState<PurchaseItem[]>([
     { item: '', category: '', qty: 1, rate: 0, gstRate: 5, discount: 0 },
   ]);
@@ -29,7 +31,7 @@ export const PurchasesPage: React.FC = () => {
     [db.purchases]
   );
 
-  const invoiceDraftTotal = useMemo(
+  const itemsSubtotal = useMemo(
     () =>
       items.reduce(
         (sum, pi) =>
@@ -45,12 +47,23 @@ export const PurchasesPage: React.FC = () => {
     [items]
   );
 
+  const invoiceDraftTotal = useMemo(
+    () => itemsSubtotal + Number(otherCharges || 0),
+    [itemsSubtotal, otherCharges]
+  );
+
+  const allocatedCharges = useMemo(
+    () => distributeOtherCharges(items, otherCharges),
+    [items, otherCharges]
+  );
+
   const resetForm = () => {
     setEditingId(undefined);
     setDate(today);
     setSupplier('');
     setGstin('');
     setInvoiceNo('');
+    setOtherCharges(0);
     setItems([{ item: '', category: '', qty: 1, rate: 0, gstRate: 5, discount: 0 }]);
   };
 
@@ -65,6 +78,7 @@ export const PurchasesPage: React.FC = () => {
         supplier: supplier.trim(),
         gstin: gstin.trim(),
         invoiceNo: invoiceNo.trim(),
+        otherCharges: Number(otherCharges || 0),
         mode: 'Bank',
         items: items.map((pi) => ({
           item: pi.item.trim(),
@@ -85,8 +99,9 @@ export const PurchasesPage: React.FC = () => {
     setEditingId(p.id);
     setDate(p.date);
     setSupplier(p.supplier);
-    setGstin(p.gstin);
+    setGstin(p.gstin || '');
     setInvoiceNo(p.invoiceNo);
+    setOtherCharges(Number(p.otherCharges || 0));
     setItems(
       p.items.map((pi) => ({
         ...pi,
@@ -121,14 +136,21 @@ export const PurchasesPage: React.FC = () => {
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
               Draft Invoice Total
             </span>
-            <span className="text-sm font-extrabold text-slate-900 tabular-nums">
-              {fmt(invoiceDraftTotal)}
-            </span>
+            <div className="flex items-baseline justify-end gap-2">
+              {Number(otherCharges || 0) > 0 && (
+                <span className="text-xs text-slate-500 tabular-nums font-medium">
+                  (Items {fmt(itemsSubtotal)} + Other {fmt(otherCharges)})
+                </span>
+              )}
+              <span className="text-sm font-extrabold text-slate-900 tabular-nums">
+                {fmt(invoiceDraftTotal)}
+              </span>
+            </div>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             <div>
               <label className="ui-label">Invoice Date</label>
               <input
@@ -177,6 +199,23 @@ export const PurchasesPage: React.FC = () => {
                 className="ui-input font-mono-code font-semibold"
               />
             </div>
+            <div>
+              <label className="ui-label flex items-center justify-between">
+                <span>Other Charges (₹)</span>
+                <span className="text-[10px] text-slate-400 font-normal">Courier / Freight</span>
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                placeholder="0"
+                value={otherCharges === 0 ? '' : otherCharges}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setOtherCharges(e.target.value === '' ? 0 : Number(e.target.value))}
+                className="ui-input text-right font-semibold tabular-nums"
+                title="Freight, courier, transport or packaging charges. Distributed proportionately across all items."
+              />
+            </div>
           </div>
 
           <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50">
@@ -194,94 +233,113 @@ export const PurchasesPage: React.FC = () => {
               {items.map((pi, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center pt-2.5 first:pt-0"
+                  className="space-y-1.5 pt-2.5 first:pt-0"
                 >
-                  <input
-                    type="text"
-                    required
-                    placeholder="Item Name"
-                    list="purchaseItemList"
-                    value={pi.item}
-                    onChange={(e) => {
-                      const next = [...items];
-                      next[idx] = { ...next[idx], item: e.target.value };
-                      setItems(next);
-                    }}
-                    className="sm:col-span-3 ui-input"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Category"
-                    value={pi.category}
-                    onChange={(e) => {
-                      const next = [...items];
-                      next[idx] = { ...next[idx], category: e.target.value };
-                      setItems(next);
-                    }}
-                    className="sm:col-span-2 ui-input"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    placeholder="Qty"
-                    value={pi.qty}
-                    onChange={(e) => {
-                      const next = [...items];
-                      next[idx] = { ...next[idx], qty: Number(e.target.value || 1) };
-                      setItems(next);
-                    }}
-                    className="sm:col-span-1 ui-input text-right tabular-nums"
-                  />
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="Rate"
-                    value={pi.rate}
-                    onChange={(e) => {
-                      const next = [...items];
-                      next[idx] = { ...next[idx], rate: Number(e.target.value || 0) };
-                      setItems(next);
-                    }}
-                    className="sm:col-span-2 ui-input text-right tabular-nums"
-                  />
-                  <input
-                    type="number"
-                    step="0.1"
-                    required
-                    placeholder="GST%"
-                    value={pi.gstRate}
-                    onChange={(e) => {
-                      const next = [...items];
-                      next[idx] = { ...next[idx], gstRate: Number(e.target.value || 0) };
-                      setItems(next);
-                    }}
-                    className="sm:col-span-1 ui-input text-right tabular-nums"
-                  />
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Disc ₹"
-                    value={pi.discount || 0}
-                    onChange={(e) => {
-                      const next = [...items];
-                      next[idx] = { ...next[idx], discount: Number(e.target.value || 0) };
-                      setItems(next);
-                    }}
-                    className="sm:col-span-2 ui-input text-right tabular-nums"
-                  />
-                  <div className="sm:col-span-1 flex justify-end sm:justify-center">
-                    <button
-                      type="button"
-                      disabled={items.length === 1}
-                      onClick={() => setItems(items.filter((_, i) => i !== idx))}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-30 transition cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Item Name"
+                      list="purchaseItemList"
+                      value={pi.item}
+                      onChange={(e) => {
+                        const next = [...items];
+                        next[idx] = { ...next[idx], item: e.target.value };
+                        setItems(next);
+                      }}
+                      className="sm:col-span-3 ui-input"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Category"
+                      value={pi.category}
+                      onChange={(e) => {
+                        const next = [...items];
+                        next[idx] = { ...next[idx], category: e.target.value };
+                        setItems(next);
+                      }}
+                      className="sm:col-span-2 ui-input"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      placeholder="0"
+                      value={pi.qty === 0 ? '' : pi.qty}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const next = [...items];
+                        next[idx] = { ...next[idx], qty: e.target.value === '' ? 0 : Number(e.target.value) };
+                        setItems(next);
+                      }}
+                      className="sm:col-span-1 ui-input text-right tabular-nums"
+                    />
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      placeholder="0"
+                      value={pi.rate === 0 ? '' : pi.rate}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const next = [...items];
+                        next[idx] = { ...next[idx], rate: e.target.value === '' ? 0 : Number(e.target.value) };
+                        setItems(next);
+                      }}
+                      className="sm:col-span-2 ui-input text-right tabular-nums"
+                    />
+                    <input
+                      type="number"
+                      step="0.1"
+                      required
+                      placeholder="0"
+                      value={pi.gstRate === 0 ? '' : pi.gstRate}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const next = [...items];
+                        next[idx] = { ...next[idx], gstRate: e.target.value === '' ? 0 : Number(e.target.value) };
+                        setItems(next);
+                      }}
+                      className="sm:col-span-1 ui-input text-right tabular-nums"
+                    />
+                    <input
+                      type="number"
+                      step="0.01"
+                      placeholder="0"
+                      value={!pi.discount ? '' : pi.discount}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => {
+                        const next = [...items];
+                        next[idx] = { ...next[idx], discount: e.target.value === '' ? 0 : Number(e.target.value) };
+                        setItems(next);
+                      }}
+                      className="sm:col-span-2 ui-input text-right tabular-nums"
+                    />
+                    <div className="sm:col-span-1 flex justify-end sm:justify-center">
+                      <button
+                        type="button"
+                        disabled={items.length === 1}
+                        onClick={() => setItems(items.filter((_, i) => i !== idx))}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-700 hover:bg-rose-50 disabled:opacity-30 transition cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
+                  {Number(otherCharges || 0) > 0 && (
+                    <div className="px-2.5 py-1 text-[11px] bg-blue-50/70 border border-blue-100 rounded-lg flex flex-wrap items-center justify-between text-blue-900">
+                      <span>
+                        Allocated other charges: <strong className="font-semibold text-blue-800">{fmt(allocatedCharges[idx] || 0)}</strong>
+                        {' '}(+{fmt((allocatedCharges[idx] || 0) / (Number(pi.qty) || 1))}/pc)
+                      </span>
+                      <span>
+                        Line Landed Total: <strong className="font-semibold">{fmt(getPurchaseLineTotal(pi.qty, pi.rate, pi.discount || 0, pi.gstRate) + (allocatedCharges[idx] || 0))}</strong>
+                        {' · '}
+                        Unit Landed: <strong className="font-bold text-slate-900">{fmt((getPurchaseLineTotal(pi.qty, pi.rate, pi.discount || 0, pi.gstRate) + (allocatedCharges[idx] || 0)) / (Number(pi.qty) || 1))}</strong>
+                      </span>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -367,12 +425,18 @@ export const PurchasesPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {db.purchases.flatMap((p, pIdx) =>
-                (p.items || []).map((pi, piIdx) => {
+              {db.purchases.flatMap((p, pIdx) => {
+                const pAllocated = distributeOtherCharges(p.items || [], p.otherCharges || 0);
+                return (p.items || []).map((pi, piIdx) => {
                   srNo += 1;
                   const disc = Number(pi.discount || 0);
-                  const totalCost = getPurchaseLineTotal(pi.qty, pi.rate, disc, pi.gstRate);
-                  const unitLanded = getPurchaseLineUnitNet(pi.rate, pi.qty, disc, pi.gstRate);
+                  const lineBaseTotal = getPurchaseLineTotal(pi.qty, pi.rate, disc, pi.gstRate);
+                  const lineOtherCharge = pAllocated[piIdx] || 0;
+                  const totalCost = lineBaseTotal + lineOtherCharge;
+                  const unitLanded =
+                    Number(pi.qty || 1) > 0
+                      ? totalCost / Number(pi.qty || 1)
+                      : getPurchaseLineUnitNet(pi.rate, pi.qty, disc, pi.gstRate);
                   const mrpVal = getMRPFromPurchase(
                     pi.rate,
                     pi.gstRate,
@@ -406,8 +470,18 @@ export const PurchasesPage: React.FC = () => {
                       <td className="text-right">{fmt(pi.rate)}</td>
                       <td className="text-right text-slate-500">{pi.gstRate}%</td>
                       <td className="text-right text-slate-500">{fmt(disc)}</td>
-                      <td className="text-right font-bold text-slate-900">{fmt(totalCost)}</td>
-                      <td className="text-right text-slate-700">{fmt(unitLanded)}</td>
+                      <td className="text-right font-bold text-slate-900">
+                        <div>{fmt(totalCost)}</div>
+                        {lineOtherCharge > 0 && (
+                          <div
+                            className="text-[10px] font-normal text-blue-600"
+                            title={`Includes ${fmt(lineOtherCharge)} allocated other charges`}
+                          >
+                            +{fmt(lineOtherCharge)} chgs
+                          </div>
+                        )}
+                      </td>
+                      <td className="text-right text-slate-700 font-medium">{fmt(unitLanded)}</td>
                       <td className="text-right font-bold bg-amber-50/50 text-amber-950">
                         {fmt(mrpVal)}
                       </td>
@@ -437,8 +511,8 @@ export const PurchasesPage: React.FC = () => {
                       </td>
                     </tr>
                   );
-                })
-              )}
+                });
+              })}
             </tbody>
           </table>
         </div>

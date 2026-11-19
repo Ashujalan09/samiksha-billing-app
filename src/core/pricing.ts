@@ -119,6 +119,37 @@ export function getPurchaseLineUnitNet(
   return afterDiscPerPc + afterDiscPerPc * (Number(gstRate || 0) / 100);
 }
 
+/**
+ * Distributes total other charges (e.g. freight, transport, packaging, courier)
+ * among all purchase item lines of a bill proportionately based on line total cost.
+ * Returns an array of allocated charges matching the items array order.
+ */
+export function distributeOtherCharges(
+  items: { qty: number; rate: number; discount?: number; gstRate: number }[],
+  otherCharges = 0
+): number[] {
+  const oc = Number(otherCharges || 0);
+  if (oc <= 0 || !items || items.length === 0) {
+    return (items || []).map(() => 0);
+  }
+
+  const lineTotals = items.map((it) =>
+    getPurchaseLineTotal(it.qty, it.rate, Number(it.discount || 0), it.gstRate)
+  );
+  const sumTotals = lineTotals.reduce((a, b) => a + b, 0);
+
+  if (sumTotals > 0) {
+    return lineTotals.map((lt) => (lt / sumTotals) * oc);
+  }
+
+  const totalQty = items.reduce((sum, it) => sum + Number(it.qty || 0), 0);
+  if (totalQty > 0) {
+    return items.map((it) => (Number(it.qty || 0) / totalQty) * oc);
+  }
+
+  return items.map(() => oc / items.length);
+}
+
 export interface OnlineRefInfo {
   ref: number;
   custom: boolean;

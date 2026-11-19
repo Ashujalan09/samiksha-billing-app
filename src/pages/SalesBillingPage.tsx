@@ -297,12 +297,13 @@ export const SalesBillingPage: React.FC = () => {
                       <input
                         type="number"
                         min={1}
-                        placeholder="Qty"
+                        placeholder="0"
                         required
-                        value={it.qty}
+                        value={it.qty === 0 ? '' : it.qty}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => {
                           const next = [...items];
-                          next[idx] = { ...next[idx], qty: Number(e.target.value || 0) };
+                          next[idx] = { ...next[idx], qty: e.target.value === '' ? 0 : Number(e.target.value) };
                           updateItems(next);
                         }}
                         className="ui-input text-right tabular-nums"
@@ -312,12 +313,13 @@ export const SalesBillingPage: React.FC = () => {
                       <input
                         type="number"
                         step="0.01"
-                        placeholder="Rate (₹)"
+                        placeholder="0"
                         required
-                        value={it.price}
+                        value={it.price === 0 ? '' : it.price}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => {
                           const next = [...items];
-                          next[idx] = { ...next[idx], price: Number(e.target.value || 0) };
+                          next[idx] = { ...next[idx], price: e.target.value === '' ? 0 : Number(e.target.value) };
                           updateItems(next);
                         }}
                         className="ui-input text-right font-semibold tabular-nums"
@@ -368,9 +370,11 @@ export const SalesBillingPage: React.FC = () => {
               <input
                 type="number"
                 step="0.01"
-                value={discount}
+                placeholder="0"
+                value={discount === 0 ? '' : discount}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => {
-                  const d = Number(e.target.value || 0);
+                  const d = e.target.value === '' ? 0 : Number(e.target.value);
                   setDiscount(d);
                   if (!receivedTouched) setReceived(Math.max(0, subtotal - d));
                 }}
@@ -383,10 +387,12 @@ export const SalesBillingPage: React.FC = () => {
                 type="number"
                 step="0.01"
                 required
-                value={currentReceived}
+                placeholder="0"
+                value={currentReceived === 0 ? '' : currentReceived}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => {
                   setReceivedTouched(true);
-                  setReceived(Number(e.target.value || 0));
+                  setReceived(e.target.value === '' ? 0 : Number(e.target.value));
                 }}
                 className="ui-input font-bold text-emerald-700 tabular-nums"
               />

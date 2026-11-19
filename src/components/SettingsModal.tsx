@@ -246,9 +246,11 @@ export const SettingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                 <label className="ui-label">Transport Cap (₹ / pc)</label>
                 <input
                   type="number"
-                  value={pricing.transportPerPc}
+                  placeholder="0"
+                  value={pricing.transportPerPc === 0 ? '' : pricing.transportPerPc}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) =>
-                    setPricing({ ...pricing, transportPerPc: Number(e.target.value || 20) })
+                    setPricing({ ...pricing, transportPerPc: e.target.value === '' ? 0 : Number(e.target.value) })
                   }
                   className="ui-input tabular-nums"
                 />
@@ -257,9 +259,11 @@ export const SettingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                 <label className="ui-label">Label Discount (%)</label>
                 <input
                   type="number"
-                  value={pricing.bestRateDiscountPct}
+                  placeholder="0"
+                  value={pricing.bestRateDiscountPct === 0 ? '' : pricing.bestRateDiscountPct}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) =>
-                    setPricing({ ...pricing, bestRateDiscountPct: Number(e.target.value || 10) })
+                    setPricing({ ...pricing, bestRateDiscountPct: e.target.value === '' ? 0 : Number(e.target.value) })
                   }
                   className="ui-input tabular-nums"
                 />
@@ -268,9 +272,11 @@ export const SettingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                 <label className="ui-label">Minimum Target Price (₹)</label>
                 <input
                   type="number"
-                  value={pricing.minPrice}
+                  placeholder="0"
+                  value={pricing.minPrice === 0 ? '' : pricing.minPrice}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) =>
-                    setPricing({ ...pricing, minPrice: Number(e.target.value || 29) })
+                    setPricing({ ...pricing, minPrice: e.target.value === '' ? 0 : Number(e.target.value) })
                   }
                   className="ui-input tabular-nums"
                 />

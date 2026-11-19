@@ -157,7 +157,9 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
               min="0.01"
               step="0.01"
               required
+              placeholder="0"
               value={vAmount}
+              onFocus={(e) => e.target.select()}
               onChange={(e) => setVAmount(e.target.value)}
               className="ui-input tabular-nums"
             />
@@ -216,7 +218,9 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
             <input
               type="number"
               step="0.01"
-              defaultValue={openVal}
+              placeholder="0"
+              defaultValue={openVal === 0 ? '' : openVal}
+              onFocus={(e) => e.target.select()}
               onBlur={(e) => {
                 const val = Number(e.target.value || 0);
                 void updateSettings(db.shopProps, db.pricingSettings, {
