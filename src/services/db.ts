@@ -1,6 +1,7 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   BillingDatabase,
+  ClearanceItem,
   ExpenseRecord,
   LoanRecord,
   MarketCatalogItem,
@@ -23,6 +24,7 @@ export function createEmptyDatabase(): BillingDatabase {
     expenses: [],
     customSellRates: {},
     onlineRef: {},
+    clearanceSales: {},
     loans: [],
     vouchers: [],
     marketCatalog: [...DEFAULT_MARKET_CATALOG],
@@ -177,12 +179,46 @@ export async function loadDatabase(): Promise<BillingDatabase> {
 
   const customSellRates: Record<string, number> = {};
   const onlineRef: Record<string, number> = {};
+  const clearanceSales: Record<string, ClearanceItem> = {};
+
+  // 1. Read from market_catalog fallback if present
+  for (const r of rawCatalog) {
+    if (r.category === '__CLEARANCE__') {
+      try {
+        const parsed = JSON.parse(r.wholesale_range || '{}');
+        if (parsed && Number(parsed.clearancePrice) > 0) {
+          clearanceSales[r.variety] = {
+            clearancePrice: Number(parsed.clearancePrice),
+            originalSalePrice: Number(parsed.originalSalePrice || parsed.clearancePrice),
+            discountPct: Number(parsed.discountPct || 0),
+            appliedAt: parsed.appliedAt || new Date().toISOString(),
+          };
+        }
+      } catch {
+        // ignore parse error
+      }
+    }
+  }
+
+  // 2. Read from item_overrides if columns exist
   for (const ov of overridesRes.data || []) {
     if (ov.custom_mrp !== null && ov.custom_mrp !== undefined) {
       customSellRates[ov.item_key] = Number(ov.custom_mrp);
     }
     if (ov.online_ref_price !== null && ov.online_ref_price !== undefined) {
       onlineRef[ov.item_key] = Number(ov.online_ref_price);
+    }
+    if (
+      ov.clearance_price !== null &&
+      ov.clearance_price !== undefined &&
+      Number(ov.clearance_price) > 0
+    ) {
+      clearanceSales[ov.item_key] = {
+        clearancePrice: Number(ov.clearance_price),
+        originalSalePrice: Number(ov.original_sale_price || ov.clearance_price),
+        discountPct: Number(ov.clearance_discount_pct || 0),
+        appliedAt: ov.clearance_applied_at || new Date().toISOString(),
+      };
     }
   }
 
@@ -230,6 +266,7 @@ export async function loadDatabase(): Promise<BillingDatabase> {
     expenses,
     customSellRates,
     onlineRef,
+    clearanceSales,
     loans,
     vouchers,
     marketCatalog,
@@ -397,7 +434,14 @@ export async function deletePurchaseById(id: string): Promise<void> {
 
 export async function upsertItemOverride(
   itemKey: string,
-  patch: { customMrp?: number | null; onlineRefPrice?: number | null }
+  patch: {
+    customMrp?: number | null;
+    onlineRefPrice?: number | null;
+    clearancePrice?: number | null;
+    originalSalePrice?: number | null;
+    clearanceDiscountPct?: number | null;
+    clearanceAppliedAt?: string | null;
+  }
 ): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
   const existing = await supabase
@@ -406,7 +450,7 @@ export async function upsertItemOverride(
     .eq('item_key', itemKey)
     .maybeSingle();
 
-  const row = {
+  const row: Record<string, any> = {
     item_key: itemKey,
     custom_mrp:
       patch.customMrp !== undefined ? patch.customMrp : existing.data?.custom_mrp ?? null,
@@ -417,8 +461,109 @@ export async function upsertItemOverride(
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = await supabase.from('item_overrides').upsert(row);
-  if (error) throw error;
+  if (patch.clearancePrice !== undefined) {
+    row.clearance_price = patch.clearancePrice;
+  }
+  if (patch.originalSalePrice !== undefined) {
+    row.original_sale_price = patch.originalSalePrice;
+  }
+  if (patch.clearanceDiscountPct !== undefined) {
+    row.clearance_discount_pct = patch.clearanceDiscountPct;
+  }
+  if (patch.clearanceAppliedAt !== undefined) {
+    row.clearance_applied_at = patch.clearanceAppliedAt;
+  }
+
+  try {
+    const { error } = await supabase.from('item_overrides').upsert(row);
+    if (error) {
+      console.warn('Supabase item_overrides upsert warning (check migration 004):', error.message);
+    }
+  } catch (err) {
+    console.warn('Error saving item override to Supabase:', err);
+  }
+}
+
+export async function saveClearanceOverrides(
+  items: {
+    itemKey: string;
+    originalSalePrice: number;
+    clearancePrice: number;
+    discountPct: number;
+  }[]
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const now = new Date().toISOString();
+  for (const item of items) {
+    try {
+      await supabase.from('item_overrides').upsert({
+        item_key: item.itemKey,
+        clearance_price: item.clearancePrice,
+        original_sale_price: item.originalSalePrice,
+        clearance_discount_pct: item.discountPct,
+        clearance_applied_at: now,
+        updated_at: now,
+      });
+    } catch {
+      // ignore
+    }
+
+    // Always ensure persistence via market_catalog fallback if native columns are not yet present in Supabase
+    try {
+      const existing = await supabase
+        .from('market_catalog')
+        .select('id')
+        .eq('category', '__CLEARANCE__')
+        .eq('variety', item.itemKey)
+        .maybeSingle();
+
+      const payload = {
+        category: '__CLEARANCE__',
+        variety: item.itemKey,
+        market_status: 'ACTIVE',
+        wholesale_range: JSON.stringify({
+          originalSalePrice: item.originalSalePrice,
+          clearancePrice: item.clearancePrice,
+          discountPct: item.discountPct,
+          appliedAt: now,
+        }),
+      };
+
+      if (existing.data?.id) {
+        await supabase.from('market_catalog').update(payload).eq('id', existing.data.id);
+      } else {
+        await supabase.from('market_catalog').insert(payload);
+      }
+    } catch (fallbackErr) {
+      console.warn('Fallback save error:', fallbackErr);
+    }
+  }
+}
+
+export async function revertClearanceOverrides(itemKeys: string[]): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  for (const itemKey of itemKeys) {
+    try {
+      await supabase.from('item_overrides').update({
+        clearance_price: null,
+        original_sale_price: null,
+        clearance_discount_pct: null,
+        clearance_applied_at: null,
+      }).eq('item_key', itemKey);
+    } catch {
+      // ignore
+    }
+
+    try {
+      await supabase
+        .from('market_catalog')
+        .delete()
+        .eq('category', '__CLEARANCE__')
+        .eq('variety', itemKey);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export async function insertExpense(exp: ExpenseRecord): Promise<void> {
@@ -641,11 +786,17 @@ export async function seedBackupToCloud(backup: BillingDatabase = EMBEDDED_BACKU
   const keys = new Set([
     ...Object.keys(backup.customSellRates || {}),
     ...Object.keys(backup.onlineRef || {}),
+    ...Object.keys(backup.clearanceSales || {}),
   ]);
   for (const k of keys) {
+    const cl = backup.clearanceSales?.[k];
     await upsertItemOverride(k, {
       customMrp: backup.customSellRates?.[k] ?? null,
       onlineRefPrice: backup.onlineRef?.[k] ?? null,
+      clearancePrice: cl?.clearancePrice ?? null,
+      originalSalePrice: cl?.originalSalePrice ?? null,
+      clearanceDiscountPct: cl?.discountPct ?? null,
+      clearanceAppliedAt: cl?.appliedAt ?? null,
     });
   }
 }

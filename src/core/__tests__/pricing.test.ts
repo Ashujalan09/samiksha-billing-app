@@ -148,6 +148,75 @@ describe('Samiksha Pricing Engine (Brief Section 3 & 5)', () => {
   });
 });
 
+describe('Sale Clearance Price Feature', () => {
+  it('applies clearance price over active sale price and preserves original sale price', () => {
+    const testDb = {
+      ...EMBEDDED_BACKUP,
+      purchases: [
+        {
+          id: 'p-clearance-1',
+          date: '2026-11-20',
+          supplier: 'Test Supplier',
+          gstin: '',
+          invoiceNo: 'CLR-01',
+          mode: 'Cash',
+          items: [
+            { item: 'Summer Kurti 2026', category: 'Kurti', qty: 20, rate: 100, gstRate: 0 },
+          ],
+        },
+      ],
+      customSellRates: { 'Summer Kurti 2026': 199 },
+      clearanceSales: {
+        'Summer Kurti 2026': {
+          originalSalePrice: 179,
+          clearancePrice: 139,
+          discountPct: 22,
+          appliedAt: '2026-11-20T10:00:00Z',
+        },
+      },
+    };
+
+    const { stockMap } = buildStockMap(testDb);
+    const item = stockMap['Summer Kurti 2026'];
+
+    expect(item).toBeDefined();
+    expect(item.mrp).toBe(199);
+    expect(item.isClearance).toBe(true);
+    expect(item.ourPrice).toBe(139); // Clearance price becomes the active ourPrice
+    expect(item.originalSalePrice).toBe(179);
+    expect(item.clearanceDiscountPct).toBe(22);
+    expect(item.profitUnit).toBe(139 - 100); // 39 profit based on 100 avgCost
+  });
+
+  it('restores original sale price when clearance is reverted', () => {
+    const testDb = {
+      ...EMBEDDED_BACKUP,
+      purchases: [
+        {
+          id: 'p-clearance-2',
+          date: '2026-11-20',
+          supplier: 'Test Supplier',
+          gstin: '',
+          invoiceNo: 'CLR-02',
+          mode: 'Cash',
+          items: [
+            { item: 'Designer Saree Blue', category: 'Saree', qty: 10, rate: 500, gstRate: 0 },
+          ],
+        },
+      ],
+      customSellRates: { 'Designer Saree Blue': 999 },
+      clearanceSales: {}, // Reverted / cleared
+    };
+
+    const { stockMap } = buildStockMap(testDb);
+    const item = stockMap['Designer Saree Blue'];
+
+    expect(item.isClearance).toBe(false);
+    expect(item.originalSalePrice).toBe(item.ourPrice);
+    expect(item.clearanceDiscountPct).toBeUndefined();
+  });
+});
+
 describe('Samiksha Loan Register (Brief Section 7)', () => {
   it('matches individual loan balances and Shriram Finance balance on 16 Nov 2026 data', () => {
     const partner = buildPartnerLoanSummary(EMBEDDED_BACKUP);

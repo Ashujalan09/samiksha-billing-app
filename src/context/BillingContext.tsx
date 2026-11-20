@@ -25,6 +25,8 @@ import {
   insertMarketCatalogItem,
   insertVoucher,
   loadDatabase,
+  revertClearanceOverrides,
+  saveClearanceOverrides,
   saveLocalFallback,
   saveShopSettings,
   seedBackupToCloud,
@@ -62,6 +64,15 @@ interface BillingContextValue {
   deletePurchase: (purchase: PurchaseRecord, idx: number) => Promise<void>;
   setCustomMrp: (itemKey: string, mrp: number | null) => Promise<void>;
   setOnlineRef: (itemKey: string, refPrice: number | null) => Promise<void>;
+  applyClearanceSale: (
+    items: {
+      itemKey: string;
+      originalSalePrice: number;
+      clearancePrice: number;
+      discountPct: number;
+    }[]
+  ) => Promise<void>;
+  revertClearanceSale: (itemKeys: string[]) => Promise<void>;
   addExpense: (exp: ExpenseRecord) => Promise<void>;
   deleteExpense: (exp: ExpenseRecord, idx: number) => Promise<void>;
   saveLoan: (loan: LoanRecord) => Promise<void>;
@@ -263,6 +274,49 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
+  const applyClearanceSale = async (
+    items: {
+      itemKey: string;
+      originalSalePrice: number;
+      clearancePrice: number;
+      discountPct: number;
+    }[]
+  ) => {
+    const now = new Date().toISOString();
+    mutateLocal((prev) => {
+      const nextClearance = { ...(prev.clearanceSales || {}) };
+      for (const it of items) {
+        nextClearance[it.itemKey] = {
+          originalSalePrice: it.originalSalePrice,
+          clearancePrice: it.clearancePrice,
+          discountPct: it.discountPct,
+          appliedAt: now,
+        };
+      }
+      return { ...prev, clearanceSales: nextClearance };
+    });
+
+    if (isSupabaseConfigured) {
+      await saveClearanceOverrides(items);
+      await refresh();
+    }
+  };
+
+  const revertClearanceSale = async (itemKeys: string[]) => {
+    mutateLocal((prev) => {
+      const nextClearance = { ...(prev.clearanceSales || {}) };
+      for (const k of itemKeys) {
+        delete nextClearance[k];
+      }
+      return { ...prev, clearanceSales: nextClearance };
+    });
+
+    if (isSupabaseConfigured) {
+      await revertClearanceOverrides(itemKeys);
+      await refresh();
+    }
+  };
+
   const addExpense = async (exp: ExpenseRecord) => {
     if (isSupabaseConfigured) {
       await insertExpense(exp);
@@ -427,6 +481,8 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deletePurchase,
         setCustomMrp,
         setOnlineRef,
+        applyClearanceSale,
+        revertClearanceSale,
         addExpense,
         deleteExpense,
         saveLoan,

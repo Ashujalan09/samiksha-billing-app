@@ -112,12 +112,20 @@ export interface MarketCatalogItem {
   wholesaleRange: string;
 }
 
+export interface ClearanceItem {
+  originalSalePrice: number;
+  clearancePrice: number;
+  discountPct: number;
+  appliedAt: string;
+}
+
 export interface BillingDatabase {
   sales: SaleRecord[];
   purchases: PurchaseRecord[];
   expenses: ExpenseRecord[];
   customSellRates: Record<string, number>;
   onlineRef: Record<string, number>;
+  clearanceSales?: Record<string, ClearanceItem>;
   loans: LoanRecord[];
   vouchers: VoucherRecord[];
   marketCatalog: MarketCatalogItem[];

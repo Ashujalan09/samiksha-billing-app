@@ -169,6 +169,7 @@ export const EMBEDDED_BACKUP: BillingDatabase = {
   ],
   customSellRates: {},
   onlineRef: {},
+  clearanceSales: {},
   loans: [
     {
       date: '2026-10-14',

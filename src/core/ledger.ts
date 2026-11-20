@@ -32,6 +32,9 @@ export interface StockItemSummary {
   onlineRef: number;
   onlineCustom: boolean;
   floorAboveCeiling: boolean;
+  isClearance?: boolean;
+  originalSalePrice?: number;
+  clearanceDiscountPct?: number;
 }
 
 export interface StockTotals {
@@ -123,7 +126,7 @@ export function buildStockMap(db: BillingDatabase): {
       db.onlineRef
     );
     const mrp = isCustomMrp ? db.customSellRates[key] : formulaMrp;
-    const ourPrice = getBestSellingRate(
+    const baseOurPrice = getBestSellingRate(
       mrp,
       st.category,
       st.item,
@@ -131,6 +134,12 @@ export function buildStockMap(db: BillingDatabase): {
       db.pricingSettings,
       db.onlineRef
     );
+    const clearance = db.clearanceSales?.[key];
+    const isClearance = Boolean(clearance && clearance.clearancePrice > 0);
+    const ourPrice = isClearance ? clearance!.clearancePrice : baseOurPrice;
+    const originalSalePrice = isClearance ? clearance!.originalSalePrice : baseOurPrice;
+    const clearanceDiscountPct = isClearance ? clearance!.discountPct : undefined;
+
     const inStock = Math.max(0, st.bought - st.sold);
     const profitUnit = ourPrice - avgCost;
     const marginPct = ourPrice > 0 ? (profitUnit / ourPrice) * 100 : 0;
@@ -161,6 +170,9 @@ export function buildStockMap(db: BillingDatabase): {
       onlineRef: refInfo.ref,
       onlineCustom: refInfo.custom,
       floorAboveCeiling: priceInfo.flag,
+      isClearance,
+      originalSalePrice,
+      clearanceDiscountPct,
     };
 
     totals.totalQtyInHand += inStock;

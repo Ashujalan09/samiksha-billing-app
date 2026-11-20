@@ -282,7 +282,7 @@ export const SalesBillingPage: React.FC = () => {
                         </button>
                       </div>
                       {stockInfo && (
-                        <div className="flex items-center gap-2 mt-1 px-1 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-1 px-1 text-[11px]">
                           <span
                             className={`font-semibold ${
                               stockInfo.inStock <= 2 ? 'text-rose-700' : 'text-emerald-700'
@@ -294,6 +294,19 @@ export const SalesBillingPage: React.FC = () => {
                           <span className="text-slate-500">
                             MRP: <strong className="text-slate-700">{fmt(stockInfo.mrp)}</strong>
                           </span>
+                          {stockInfo.isClearance && (
+                            <>
+                              <span className="text-slate-300">•</span>
+                              <span className="inline-flex items-center px-1.5 py-0.2 rounded-sm bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-200">
+                                Clearance -{stockInfo.clearanceDiscountPct}%
+                              </span>
+                              {stockInfo.originalSalePrice && (
+                                <span className="text-slate-400 line-through text-[10px]">
+                                  {fmt(stockInfo.originalSalePrice)}
+                                </span>
+                              )}
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
