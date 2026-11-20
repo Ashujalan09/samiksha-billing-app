@@ -436,6 +436,9 @@ export const StockPricesPage: React.FC = () => {
                               category: st.category,
                               mrp: st.mrp,
                               ourPrice: st.ourPrice,
+                              isClearance: st.isClearance,
+                              clearanceDiscountPct: st.clearanceDiscountPct,
+                              originalSalePrice: st.originalSalePrice,
                             })
                           }
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer"
@@ -634,6 +637,9 @@ export const StockPricesPage: React.FC = () => {
                               category: st.category,
                               mrp: st.mrp,
                               ourPrice: st.ourPrice,
+                              isClearance: st.isClearance,
+                              clearanceDiscountPct: st.clearanceDiscountPct,
+                              originalSalePrice: st.originalSalePrice,
                             })
                           }
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 font-bold cursor-pointer"

@@ -43,6 +43,9 @@ export interface LabelPrintTarget {
   category: string;
   mrp: number;
   ourPrice: number;
+  isClearance?: boolean;
+  clearanceDiscountPct?: number;
+  originalSalePrice?: number;
 }
 
 interface BillingContextValue {

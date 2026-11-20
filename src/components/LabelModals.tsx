@@ -11,7 +11,21 @@ const StickerCard: React.FC<{
   mrp: number;
   ourPrice: number;
   compact?: boolean;
-}> = ({ shopName, mobile, item, category, mrp, ourPrice, compact }) => (
+  isClearance?: boolean;
+  clearanceDiscountPct?: number;
+  originalSalePrice?: number;
+}> = ({
+  shopName,
+  mobile,
+  item,
+  category,
+  mrp,
+  ourPrice,
+  compact,
+  isClearance,
+  clearanceDiscountPct,
+  originalSalePrice,
+}) => (
   <div
     className={`border border-slate-900 bg-white text-center font-sans ${
       compact ? 'p-1 text-[8px]' : 'p-2.5 w-52 mx-auto rounded-xs shadow-2xs print:shadow-none'
@@ -23,17 +37,45 @@ const StickerCard: React.FC<{
       Mobile: {mobile}
     </div>
     <hr className="my-1 border-slate-300" />
+    {isClearance && (
+      <div
+        className={`bg-slate-950 text-white font-black uppercase tracking-wider ${
+          compact ? 'text-[6px] py-0.2 px-0.5 mb-0.5 rounded-2xs' : 'text-[9px] py-0.5 px-1 rounded-2xs mb-1'
+        }`}
+      >
+        CLEARANCE SALE {clearanceDiscountPct ? `· ${clearanceDiscountPct}% OFF` : ''}
+      </div>
+    )}
     <div className={`font-extrabold ${compact ? 'text-[9px]' : 'text-sm'}`}>{item}</div>
     <div className={`text-slate-500 ${compact ? 'text-[7px]' : 'text-[10px]'}`}>{category}</div>
-    <div className={`line-through text-slate-400 ${compact ? 'text-[7px]' : 'text-xs'}`}>
-      MRP {fmt(mrp)}
+    <div
+      className={`flex items-center justify-center gap-1.5 line-through text-slate-400 ${
+        compact ? 'text-[7px]' : 'text-xs'
+      }`}
+    >
+      <span>MRP {fmt(mrp)}</span>
+      {isClearance && originalSalePrice && originalSalePrice > ourPrice && (
+        <span className="text-slate-500 font-semibold">
+          Was: {fmt(originalSalePrice).replace(/\.00$/, '')}
+        </span>
+      )}
     </div>
     <div className={`font-black leading-tight tabular-nums ${compact ? 'text-sm' : 'text-3xl'}`}>
       {fmt(ourPrice).replace(/\.00$/, '')}
     </div>
-    <div className={`${compact ? 'text-[7px]' : 'text-[10px] font-medium text-slate-600'}`}>
-      Our Price - Fixed Price
-    </div>
+    {isClearance ? (
+      <div
+        className={`font-black uppercase tracking-tight text-slate-950 ${
+          compact ? 'text-[7px]' : 'text-[10px]'
+        }`}
+      >
+        CLEARANCE PRICE - FIXED PRICE
+      </div>
+    ) : (
+      <div className={`${compact ? 'text-[7px]' : 'text-[10px] font-medium text-slate-600'}`}>
+        Our Price - Fixed Price
+      </div>
+    )}
   </div>
 );
 
@@ -123,6 +165,9 @@ export const LabelModals: React.FC = () => {
                 mrp={labelToPrint.mrp}
                 ourPrice={labelToPrint.ourPrice}
                 compact={printMode === 'a4'}
+                isClearance={labelToPrint.isClearance}
+                clearanceDiscountPct={labelToPrint.clearanceDiscountPct}
+                originalSalePrice={labelToPrint.originalSalePrice}
               />
             </div>
           ))}
@@ -183,6 +228,9 @@ export const LabelModals: React.FC = () => {
                 mrp={e.mrp}
                 ourPrice={e.ourPrice}
                 compact={!isThermal}
+                isClearance={e.isClearance}
+                clearanceDiscountPct={e.clearanceDiscountPct}
+                originalSalePrice={e.originalSalePrice}
               />
             </div>
           ))}
@@ -215,6 +263,9 @@ export const LabelModals: React.FC = () => {
                 category={labelToPrint.category}
                 mrp={labelToPrint.mrp}
                 ourPrice={labelToPrint.ourPrice}
+                isClearance={labelToPrint.isClearance}
+                clearanceDiscountPct={labelToPrint.clearanceDiscountPct}
+                originalSalePrice={labelToPrint.originalSalePrice}
               />
             </div>
 
@@ -340,8 +391,15 @@ export const LabelModals: React.FC = () => {
                         <td className="font-semibold text-slate-900">{it.item}</td>
                         <td className="text-slate-600">{it.category}</td>
                         <td className="text-right">{fmt(it.mrp)}</td>
-                        <td className="text-right font-bold text-emerald-700">
-                          {fmt(it.ourPrice)}
+                        <td className="text-right">
+                          <div className={`font-bold ${it.isClearance ? 'text-amber-700' : 'text-emerald-700'}`}>
+                            {fmt(it.ourPrice)}
+                          </div>
+                          {it.isClearance && (
+                            <span className="inline-block text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                              Clearance -{it.clearanceDiscountPct}%
+                            </span>
+                          )}
                         </td>
                         <td className="text-center">
                           <input
@@ -379,7 +437,14 @@ export const LabelModals: React.FC = () => {
                         key={e.item}
                         className="flex justify-between items-center border-b border-slate-200/80 pb-1.5"
                       >
-                        <span className="font-semibold text-slate-800 truncate pr-2">{e.item}</span>
+                        <div className="flex items-center gap-1.5 truncate pr-2 min-w-0">
+                          <span className="font-semibold text-slate-800 truncate">{e.item}</span>
+                          {e.isClearance && (
+                            <span className="shrink-0 text-[9px] font-bold px-1 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                              Clearance
+                            </span>
+                          )}
+                        </div>
                         <span className="whitespace-nowrap font-mono-code font-bold text-slate-900">
                           {e.qty}×{' '}
                           <button
