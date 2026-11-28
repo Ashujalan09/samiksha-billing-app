@@ -19,20 +19,21 @@ import { ReportsPage } from './pages/ReportsPage';
 import { FormulasPage } from './pages/FormulasPage';
 
 const AppShell: React.FC = () => {
-  const { isCloudMode, user, authLoading, loading } = useBilling();
+  const { user, authLoading, loading, isPinVerified } = useBilling();
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
-  const [bypassLogin, setBypassLogin] = useState(true);
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm font-semibold text-slate-600">
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-sm font-semibold text-slate-300">
         Checking session...
       </div>
     );
   }
 
-  if (isCloudMode && !user && !bypassLogin) {
-    return <LoginPage onSkipLogin={() => setBypassLogin(true)} />;
+  const hasAccess = Boolean(user || isPinVerified);
+
+  if (!hasAccess) {
+    return <LoginPage />;
   }
 
   if (loading) {

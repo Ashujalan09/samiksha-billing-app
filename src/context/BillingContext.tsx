@@ -52,6 +52,9 @@ interface BillingContextValue {
   user: User | null;
   authLoading: boolean;
   isCloudMode: boolean;
+  isPinVerified: boolean;
+  setIsPinVerified: (verified: boolean) => void;
+  verifyShopPin: (pin: string) => boolean;
   db: BillingDatabase;
   loading: boolean;
   syncing: boolean;
@@ -106,6 +109,9 @@ const BillingContext = createContext<BillingContextValue | null>(null);
 export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
+  const [isPinVerified, setIsPinVerified] = useState<boolean>(() => {
+    return sessionStorage.getItem('samiksha_shop_unlocked') === 'true';
+  });
   const [db, setDb] = useState<BillingDatabase>(createEmptyDatabase);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -191,8 +197,30 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLastSyncedAt(new Date().toLocaleTimeString('en-IN'));
   };
 
+  const verifyShopPin = useCallback(
+    (pin: string): boolean => {
+      const activePin = db.shopProps.shopPin || '2026';
+      if (pin.trim() === activePin.trim()) {
+        setIsPinVerified(true);
+        sessionStorage.setItem('samiksha_shop_unlocked', 'true');
+        return true;
+      }
+      return false;
+    },
+    [db.shopProps.shopPin]
+  );
+
   const signOut = async () => {
-    if (supabase) await supabase.auth.signOut();
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch (err) {
+        console.warn('Sign out error:', err);
+      }
+    }
+    setUser(null);
+    setIsPinVerified(false);
+    sessionStorage.removeItem('samiksha_shop_unlocked');
   };
 
   const saveSale = async (sale: SaleRecord) => {
@@ -469,6 +497,9 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         user,
         authLoading,
         isCloudMode: isSupabaseConfigured,
+        isPinVerified,
+        setIsPinVerified,
+        verifyShopPin,
         db,
         loading,
         syncing,

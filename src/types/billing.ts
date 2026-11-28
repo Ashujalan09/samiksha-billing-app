@@ -11,6 +11,7 @@ export interface ShopProps {
   billNote: string;
   showGstin: boolean;
   logoUrl?: string;
+  shopPin?: string;
 }
 
 export interface PricingSettings {

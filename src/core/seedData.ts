@@ -19,6 +19,7 @@ export const DEFAULT_SHOP_PROPS: ShopProps = {
   billNote: 'Thank you for shopping with us!',
   showGstin: true,
   logoUrl: '',
+  shopPin: '2026',
 };
 
 export const DEFAULT_MARKET_CATALOG: MarketCatalogItem[] = [

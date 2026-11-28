@@ -409,17 +409,15 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
                 <span>Backup</span>
               </button>
 
-              {isCloudMode && (
-                <button
-                  type="button"
-                  onClick={() => void signOut()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition cursor-pointer"
-                  title="Sign Out"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-rose-200 bg-white hover:bg-rose-50/70 text-xs font-semibold text-slate-700 hover:text-rose-700 transition cursor-pointer"
+                title="Lock register & Sign Out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Lock / Sign Out</span>
+              </button>
             </div>
           </div>
         </div>
@@ -539,18 +537,19 @@ export const Layout: React.FC<LayoutProps> = ({ activeTab, onTabChange, children
               {renderNavItems(() => setMobileMenuOpen(false))}
             </div>
 
-            {isCloudMode && (
               <div className="pt-4 border-t border-white/10 mt-4">
                 <button
                   type="button"
-                  onClick={() => void signOut()}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    void signOut();
+                  }}
                   className="w-full flex items-center justify-center gap-2 p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>Sign Out</span>
+                  <span>Lock Shop / Sign Out</span>
                 </button>
               </div>
-            )}
           </div>
         </div>
       )}

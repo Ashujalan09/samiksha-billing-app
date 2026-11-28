@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Cloud, Image as ImageIcon, Settings, Trash2, Upload, X } from 'lucide-react';
+import { Cloud, Image as ImageIcon, Lock, Settings, Trash2, Upload, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 
 export const SettingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -234,6 +234,37 @@ export const SettingsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
                   className="ui-input"
                 />
               </div>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-200 pt-4">
+            <div className="flex items-center gap-2 mb-1.5">
+              <Lock className="w-4 h-4 text-blue-600" />
+              <h4 className="text-xs font-bold uppercase tracking-wider text-blue-700">
+                Shop Counter Access PIN (Daily Security)
+              </h4>
+            </div>
+            <p className="text-xs text-slate-500 mb-3">
+              Set the 4-digit PIN for daily unlocking on store counters and tablets. Only numeric digits are accepted.
+            </p>
+            <div className="max-w-xs">
+              <label className="ui-label">4-Digit Store Access PIN</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={4}
+                placeholder="2026"
+                value={shop.shopPin || ''}
+                onChange={(e) => {
+                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setShop({ ...shop, shopPin: cleaned });
+                }}
+                className="ui-input font-mono text-center tracking-[0.4em] text-base font-bold bg-slate-50 border-slate-300 focus:bg-white"
+              />
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                Default PIN is <strong className="text-slate-600">2026</strong>. Cloud-synced across devices.
+              </span>
             </div>
           </div>
 

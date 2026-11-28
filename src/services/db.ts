@@ -77,12 +77,15 @@ export async function loadDatabase(): Promise<BillingDatabase> {
 
   const rawCatalog = catalogRes.data || [];
   let cloudLogoUrl = '';
+  let cloudShopPin = '';
   const marketCatalog: MarketCatalogItem[] = [];
 
   for (const r of rawCatalog) {
     if (r.category === '__APP_CONFIG__') {
       if (r.variety === 'shop_logo') {
         cloudLogoUrl = r.market_status || '';
+      } else if (r.variety === 'shop_pin') {
+        cloudShopPin = r.market_status || '';
       }
     } else {
       marketCatalog.push({
@@ -114,8 +117,9 @@ export async function loadDatabase(): Promise<BillingDatabase> {
         billNote: sRow.bill_note,
         showGstin: sRow.show_gstin,
         logoUrl: sRow.logo_url || cloudLogoUrl || '',
+        shopPin: sRow.shop_pin || cloudShopPin || '2026',
       }
-    : { ...DEFAULT_SHOP_PROPS, logoUrl: cloudLogoUrl };
+    : { ...DEFAULT_SHOP_PROPS, logoUrl: cloudLogoUrl, shopPin: cloudShopPin || '2026' };
 
   const pricingSettings: PricingSettings = sRow
     ? {
@@ -695,6 +699,10 @@ export async function saveShopSettings(
     updated_at: new Date().toISOString(),
   };
 
+  if (shopProps.shopPin !== undefined) {
+    baseRow.shop_pin = shopProps.shopPin;
+  }
+
   // Try saving to shop_settings with logo_url if column exists
   let savedWithLogo = false;
   if (shopProps.logoUrl !== undefined) {
@@ -731,6 +739,30 @@ export async function saveShopSettings(
         category: '__APP_CONFIG__',
         variety: 'shop_logo',
         market_status: shopProps.logoUrl,
+        wholesale_range: 'config',
+      });
+    }
+  }
+
+  // Also store shop_pin in cloud fallback table to guarantee sync across all Supabase setups
+  if (shopProps.shopPin !== undefined) {
+    const existing = await supabase
+      .from('market_catalog')
+      .select('id')
+      .eq('category', '__APP_CONFIG__')
+      .eq('variety', 'shop_pin')
+      .maybeSingle();
+
+    if (existing.data?.id) {
+      await supabase
+        .from('market_catalog')
+        .update({ market_status: shopProps.shopPin || '2026' })
+        .eq('id', existing.data.id);
+    } else {
+      await supabase.from('market_catalog').insert({
+        category: '__APP_CONFIG__',
+        variety: 'shop_pin',
+        market_status: shopProps.shopPin || '2026',
         wholesale_range: 'config',
       });
     }
