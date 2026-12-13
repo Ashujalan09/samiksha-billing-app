@@ -41,51 +41,38 @@ export const InvoiceModal: React.FC = () => {
     notify(`Saved ${filename}`, 'success');
   };
 
-  const sharePdfToWhatsApp = async (skipNativeShare = false) => {
+  const openDirectCustomerWhatsApp = (blob: Blob, filename: string, skipDownload = false) => {
+    if (!skipDownload) {
+      triggerDownload(blob, filename);
+    }
+
+    const raw = String(sale.mobile || '').replace(/\D/g, '');
+    if (raw.length < 10) {
+      notify(
+        `Saved ${filename}. Add a 10-digit customer mobile on this bill to open their WhatsApp chat directly.`,
+        'info'
+      );
+      return;
+    }
+
+    const mob = raw.length === 10 ? `91${raw}` : raw;
+    const msg = buildWhatsAppInvoiceText(sale, db);
+    window.open(
+      `https://wa.me/${mob}?text=${encodeURIComponent(msg)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+    notify(
+      `Saved ${filename} & opened WhatsApp chat for ${sale.customer || mob} — attach the PDF from Downloads!`,
+      'success'
+    );
+  };
+
+  const sharePdfToWhatsApp = () => {
     setSharingPdf(true);
     try {
-      const { blob, file, filename } = generateInvoicePdf(sale, db, stockMap, quarter);
-      const msg = buildWhatsAppInvoiceText(sale, db);
-
-      // 1. Mobile / Tablet / Supported browsers: native share sheet with PDF attached
-      if (
-        !skipNativeShare &&
-        typeof navigator !== 'undefined' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [file] })
-      ) {
-        try {
-          await navigator.share({
-            title: `Invoice ${sale.billNo} - ${db.shopProps.shopName}`,
-            text: msg,
-            files: [file],
-          });
-          notify('Invoice PDF shared!', 'success');
-          return;
-        } catch (err: any) {
-          if (err?.name === 'AbortError') return;
-          // Fall through to download + wa.me if native share fails
-        }
-      }
-
-      // 2. Desktop fallback: download PDF + open WhatsApp chat with bill summary
-      triggerDownload(blob, filename);
-
-      const raw = String(sale.mobile || '').replace(/\D/g, '');
-      if (raw.length >= 10) {
-        const mob = raw.length === 10 ? `91${raw}` : raw;
-        window.open(
-          `https://wa.me/${mob}?text=${encodeURIComponent(msg)}`,
-          '_blank',
-          'noopener,noreferrer'
-        );
-        notify(`Downloaded ${filename} & opened WhatsApp — attach the PDF in chat!`, 'info');
-      } else {
-        notify(
-          `Downloaded ${filename}. Add a 10-digit customer mobile on the bill to auto-open WhatsApp.`,
-          'info'
-        );
-      }
+      const { blob, filename } = generateInvoicePdf(sale, db, stockMap, quarter);
+      openDirectCustomerWhatsApp(blob, filename);
     } finally {
       setSharingPdf(false);
     }
@@ -96,41 +83,13 @@ export const InvoiceModal: React.FC = () => {
     localStorage.setItem(AUTO_WA_PDF_KEY, String(checked));
   };
 
-  const handlePrint = async () => {
+  const handlePrint = () => {
     if (autoShareOnPrint) {
-      // Download PDF first (doesn't steal focus), print, then open WhatsApp / Share Sheet
-      const { blob, file, filename } = generateInvoicePdf(sale, db, stockMap, quarter);
-      const msg = buildWhatsAppInvoiceText(sale, db);
-      const canNativeShare =
-        typeof navigator !== 'undefined' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [file] });
-
-      if (!canNativeShare) {
-        triggerDownload(blob, filename);
-      }
-
+      const { blob, filename } = generateInvoicePdf(sale, db, stockMap, quarter);
+      // Download PDF before print dialog so focus stays on the print window, then open customer's WhatsApp chat
+      triggerDownload(blob, filename);
       window.print();
-
-      if (canNativeShare) {
-        await sharePdfToWhatsApp(false);
-      } else {
-        const raw = String(sale.mobile || '').replace(/\D/g, '');
-        if (raw.length >= 10) {
-          const mob = raw.length === 10 ? `91${raw}` : raw;
-          window.open(
-            `https://wa.me/${mob}?text=${encodeURIComponent(msg)}`,
-            '_blank',
-            'noopener,noreferrer'
-          );
-          notify(`Downloaded ${filename} & opened WhatsApp — attach the PDF in chat!`, 'info');
-        } else {
-          notify(
-            `Downloaded ${filename}. Add customer mobile on bill to open WhatsApp directly.`,
-            'info'
-          );
-        }
-      }
+      openDirectCustomerWhatsApp(blob, filename, true);
       return;
     }
 
@@ -164,7 +123,7 @@ export const InvoiceModal: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => void handlePrint()}
+              onClick={handlePrint}
               disabled={sharingPdf}
               className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
             >
@@ -173,7 +132,7 @@ export const InvoiceModal: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => void sharePdfToWhatsApp(false)}
+              onClick={sharePdfToWhatsApp}
               disabled={sharingPdf}
               className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
             >
