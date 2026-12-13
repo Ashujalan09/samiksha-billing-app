@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FileDown, Printer, Share2, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmtDate } from '../core/formatters';
+import { getCustomerPreviousBalance } from '../core/ledger';
 import { buildWhatsAppInvoiceText, generateInvoicePdf } from '../core/invoicePdf';
 
 const AUTO_WA_PDF_KEY = 'samiksha_auto_whatsapp_pdf';
@@ -21,8 +22,17 @@ export const InvoiceModal: React.FC = () => {
   const subtotal = items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.price || 0), 0);
   const discount = Number(sale.discount || 0);
   const net = subtotal - discount;
+  const previousBalance = getCustomerPreviousBalance(
+    db.sales,
+    sale.customer,
+    sale.mobile,
+    sale.id,
+    sale.billNo,
+    sale.date
+  );
+  const totalReceivable = net + previousBalance;
   const received = Number(sale.received || 0);
-  const due = Math.max(0, net - received);
+  const due = Math.max(0, totalReceivable - received);
 
   const triggerDownload = (blob: Blob, filename: string) => {
     const url = URL.createObjectURL(blob);
@@ -259,15 +269,27 @@ export const InvoiceModal: React.FC = () => {
               </div>
             )}
             <div className="flex justify-between text-sm font-black border-t border-slate-300 pt-1">
-              <span>Net Total</span>
+              <span>{previousBalance > 0.01 ? 'Current Bill Net' : 'Net Total'}</span>
               <span>Rs. {net.toFixed(2)}</span>
             </div>
+            {previousBalance > 0.01 && (
+              <>
+                <div className="flex justify-between text-amber-800 font-semibold">
+                  <span>Previous Balance</span>
+                  <span>+ Rs. {previousBalance.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-sm font-black border-t border-slate-300 pt-1">
+                  <span>Total Receivable</span>
+                  <span>Rs. {totalReceivable.toFixed(2)}</span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between">
               <span>Received ({sale.mode})</span>
               <span>Rs. {received.toFixed(2)}</span>
             </div>
             <div className="flex justify-between font-bold">
-              <span>Balance / Due</span>
+              <span>{previousBalance > 0.01 ? 'Balance Payable' : 'Balance / Due'}</span>
               <span>Rs. {due.toFixed(2)}</span>
             </div>
           </div>

@@ -2,7 +2,12 @@ import React, { useMemo, useState } from 'react';
 import { CalendarRange } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt } from '../core/formatters';
-import { getPurchaseTotal, getSaleNetAmount, getSalePendingAmount } from '../core/ledger';
+import {
+  getOperatingExpenseTotals,
+  getPurchaseTotal,
+  getSaleNetAmount,
+  getSalePendingAmount,
+} from '../core/ledger';
 
 export const MonthlyDashboardPage: React.FC = () => {
   const { db } = useBilling();
@@ -40,9 +45,7 @@ export const MonthlyDashboardPage: React.FC = () => {
     for (const p of db.purchases) {
       if ((p.date || '').startsWith(prefix)) purchases += getPurchaseTotal(p);
     }
-    for (const e of db.expenses) {
-      if ((e.date || '').startsWith(prefix)) expenses += Number(e.amount || 0);
-    }
+    expenses = getOperatingExpenseTotals(db, prefix).operatingCost;
     return {
       sales,
       collections,

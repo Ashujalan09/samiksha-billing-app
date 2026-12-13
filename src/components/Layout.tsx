@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BookOpen,
+  Building2,
   Calculator,
   CalendarRange,
   ChevronRight,
@@ -22,6 +23,7 @@ import {
   Sparkles,
   Tags,
   Upload,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -55,6 +57,13 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'receivables', label: 'Receivables', icon: Clock, badgeType: 'receivables' },
       { id: 'purchases', label: 'Purchases & Stock', icon: ShoppingBag },
       { id: 'pricing', label: 'Stock & Prices', icon: Tags },
+    ],
+  },
+  {
+    title: 'Directories',
+    items: [
+      { id: 'customers', label: 'Customer Directory', icon: Users },
+      { id: 'suppliers', label: 'Supplier Directory', icon: Building2 },
     ],
   },
   {

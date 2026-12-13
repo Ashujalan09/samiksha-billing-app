@@ -2,6 +2,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   BillingDatabase,
   ClearanceItem,
+  CustomerProfile,
   ExpenseRecord,
   LoanRecord,
   MarketCatalogItem,
@@ -9,6 +10,7 @@ import type {
   PurchaseRecord,
   SaleRecord,
   ShopProps,
+  SupplierProfile,
   VoucherRecord,
 } from '../types/billing';
 import { DEFAULT_PRICING_SETTINGS } from '../core/pricing';
@@ -28,6 +30,8 @@ export function createEmptyDatabase(): BillingDatabase {
     loans: [],
     vouchers: [],
     marketCatalog: [...DEFAULT_MARKET_CATALOG],
+    customers: [],
+    suppliers: [],
     shopProps: { ...DEFAULT_SHOP_PROPS },
     pricingSettings: { ...DEFAULT_PRICING_SETTINGS },
     bookOpening: { cash: 0, bank: 0 },
@@ -58,6 +62,8 @@ export async function loadDatabase(): Promise<BillingDatabase> {
     loansRes,
     vouchersRes,
     catalogRes,
+    customersRes,
+    suppliersRes,
   ] = await Promise.all([
     supabase.from('shop_settings').select('*').eq('id', 'default').maybeSingle(),
     supabase
@@ -73,11 +79,16 @@ export async function loadDatabase(): Promise<BillingDatabase> {
     supabase.from('loans').select('*').order('loan_date', { ascending: false }),
     supabase.from('vouchers').select('*').order('voucher_date', { ascending: false }),
     supabase.from('market_catalog').select('*'),
+    supabase.from('customers').select('*').order('name', { ascending: true }),
+    supabase.from('suppliers').select('*').order('name', { ascending: true }),
   ]);
 
   const rawCatalog = catalogRes.data || [];
   let cloudLogoUrl = '';
   let cloudShopPin = '';
+  const voucherPaidByFallback: Record<string, string> = {};
+  const fallbackCustomers: CustomerProfile[] = [];
+  const fallbackSuppliers: SupplierProfile[] = [];
   const marketCatalog: MarketCatalogItem[] = [];
 
   for (const r of rawCatalog) {
@@ -86,6 +97,22 @@ export async function loadDatabase(): Promise<BillingDatabase> {
         cloudLogoUrl = r.market_status || '';
       } else if (r.variety === 'shop_pin') {
         cloudShopPin = r.market_status || '';
+      }
+    } else if (r.category === '__VOUCHER_PAID_BY__') {
+      if (r.variety) voucherPaidByFallback[r.variety] = r.market_status || '';
+    } else if (r.category === '__CUSTOMER_PROFILE__') {
+      try {
+        const parsed = JSON.parse(r.market_status || '{}') as CustomerProfile;
+        if (parsed.name) fallbackCustomers.push({ ...parsed, id: parsed.id || r.variety || r.id });
+      } catch {
+        // ignore invalid json
+      }
+    } else if (r.category === '__SUPPLIER_PROFILE__') {
+      try {
+        const parsed = JSON.parse(r.market_status || '{}') as SupplierProfile;
+        if (parsed.name) fallbackSuppliers.push({ ...parsed, id: parsed.id || r.variety || r.id });
+      } catch {
+        // ignore invalid json
       }
     } else {
       marketCatalog.push({
@@ -260,9 +287,35 @@ export async function loadDatabase(): Promise<BillingDatabase> {
     category: r.category || '',
     amount: Number(r.amount || 0),
     mode: r.mode || 'Bank',
+    paidBy: r.paid_by || voucherPaidByFallback[r.id] || '',
     ref: r.ref || '',
     note: r.note || '',
   }));
+
+  const customers: CustomerProfile[] = !customersRes.error
+    ? (customersRes.data || []).map((r: any) => ({
+        id: r.id,
+        name: r.name || '',
+        mobile: r.mobile || '',
+        city: r.city || '',
+        address: r.address || '',
+        tag: r.tag || '',
+        notes: r.notes || '',
+      }))
+    : fallbackCustomers;
+
+  const suppliers: SupplierProfile[] = !suppliersRes.error
+    ? (suppliersRes.data || []).map((r: any) => ({
+        id: r.id,
+        name: r.name || '',
+        contactPerson: r.contact_person || '',
+        mobile: r.mobile || '',
+        gstin: r.gstin || '',
+        city: r.city || '',
+        address: r.address || '',
+        notes: r.notes || '',
+      }))
+    : fallbackSuppliers;
 
   return {
     sales,
@@ -274,6 +327,8 @@ export async function loadDatabase(): Promise<BillingDatabase> {
     loans,
     vouchers,
     marketCatalog,
+    customers,
+    suppliers,
     shopProps,
     pricingSettings,
     bookOpening,
@@ -570,9 +625,9 @@ export async function revertClearanceOverrides(itemKeys: string[]): Promise<void
   }
 }
 
-export async function insertExpense(exp: ExpenseRecord): Promise<void> {
+export async function upsertExpense(exp: ExpenseRecord): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
-  const { error } = await supabase.from('expenses').insert({
+  const payload = {
     expense_date: exp.date,
     paid_to: exp.paidTo,
     paid_by: exp.paidBy,
@@ -581,9 +636,17 @@ export async function insertExpense(exp: ExpenseRecord): Promise<void> {
     description: exp.desc,
     amount: exp.amount,
     receivable: exp.receivable || 0,
-  });
-  if (error) throw error;
+  };
+  if (exp.id) {
+    const { error } = await supabase.from('expenses').update(payload).eq('id', exp.id);
+    if (error) throw error;
+  } else {
+    const { error } = await supabase.from('expenses').insert(payload);
+    if (error) throw error;
+  }
 }
+
+export const insertExpense = upsertExpense;
 
 export async function deleteExpenseById(id: string): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
@@ -620,9 +683,30 @@ export async function deleteLoanById(id: string): Promise<void> {
   if (error) throw error;
 }
 
-export async function insertVoucher(v: VoucherRecord): Promise<void> {
+async function syncVoucherPaidByFallback(voucherId: string, paidBy: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase || !voucherId) return;
+  try {
+    await supabase
+      .from('market_catalog')
+      .delete()
+      .eq('category', '__VOUCHER_PAID_BY__')
+      .eq('variety', voucherId);
+    if (paidBy.trim()) {
+      await supabase.from('market_catalog').insert({
+        category: '__VOUCHER_PAID_BY__',
+        variety: voucherId,
+        market_status: paidBy.trim(),
+        wholesale_range: '',
+      });
+    }
+  } catch (err) {
+    console.warn('Voucher paidBy fallback sync error:', err);
+  }
+}
+
+export async function upsertVoucher(v: VoucherRecord): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
-  const { error } = await supabase.from('vouchers').insert({
+  const basePayload = {
     voucher_date: v.date,
     voucher_type: v.type,
     party: v.party,
@@ -631,14 +715,46 @@ export async function insertVoucher(v: VoucherRecord): Promise<void> {
     mode: v.mode,
     ref: v.ref,
     note: v.note,
-  });
-  if (error) throw error;
+  };
+  const payloadWithPaidBy = {
+    ...basePayload,
+    paid_by: v.paidBy || '',
+  };
+
+  if (v.id) {
+    const { error } = await supabase.from('vouchers').update(payloadWithPaidBy).eq('id', v.id);
+    if (!error) {
+      await syncVoucherPaidByFallback(v.id, '');
+      return;
+    }
+    // Fallback if paid_by column isn't migrated yet
+    const { error: fallbackErr } = await supabase.from('vouchers').update(basePayload).eq('id', v.id);
+    if (fallbackErr) throw fallbackErr;
+    await syncVoucherPaidByFallback(v.id, v.paidBy || '');
+  } else {
+    const { error } = await supabase
+      .from('vouchers')
+      .insert(payloadWithPaidBy);
+    if (!error) return;
+    const { data: fbData, error: fallbackErr } = await supabase
+      .from('vouchers')
+      .insert(basePayload)
+      .select('id')
+      .single();
+    if (fallbackErr) throw fallbackErr;
+    if (fbData?.id && v.paidBy?.trim()) {
+      await syncVoucherPaidByFallback(fbData.id, v.paidBy);
+    }
+  }
 }
+
+export const insertVoucher = upsertVoucher;
 
 export async function deleteVoucherById(id: string): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
   const { error } = await supabase.from('vouchers').delete().eq('id', id);
   if (error) throw error;
+  await syncVoucherPaidByFallback(id, '');
 }
 
 export async function insertMarketCatalogItem(item: MarketCatalogItem): Promise<void> {
@@ -831,4 +947,97 @@ export async function seedBackupToCloud(backup: BillingDatabase = EMBEDDED_BACKU
       clearanceAppliedAt: cl?.appliedAt ?? null,
     });
   }
+}
+
+export async function upsertCustomerProfile(customer: CustomerProfile): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const payload = {
+    name: customer.name.trim(),
+    mobile: customer.mobile.trim(),
+    city: (customer.city || '').trim(),
+    address: (customer.address || '').trim(),
+    tag: (customer.tag || '').trim(),
+    notes: (customer.notes || '').trim(),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (customer.id) {
+    const { error } = await supabase.from('customers').update(payload).eq('id', customer.id);
+    if (!error) return;
+  } else {
+    const { error } = await supabase.from('customers').insert(payload);
+    if (!error) return;
+  }
+
+  // Fallback to market_catalog if customers table is not yet migrated
+  const profileId = customer.id || crypto.randomUUID();
+  await supabase
+    .from('market_catalog')
+    .delete()
+    .eq('category', '__CUSTOMER_PROFILE__')
+    .eq('variety', profileId);
+  const { error: fbErr } = await supabase.from('market_catalog').insert({
+    category: '__CUSTOMER_PROFILE__',
+    variety: profileId,
+    market_status: JSON.stringify({ ...customer, id: profileId }),
+    wholesale_range: '',
+  });
+  if (fbErr) throw fbErr;
+}
+
+export async function deleteCustomerProfile(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase || !id) return;
+  await supabase.from('customers').delete().eq('id', id);
+  await supabase
+    .from('market_catalog')
+    .delete()
+    .eq('category', '__CUSTOMER_PROFILE__')
+    .eq('variety', id);
+}
+
+export async function upsertSupplierProfile(supplier: SupplierProfile): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  const payload = {
+    name: supplier.name.trim(),
+    contact_person: (supplier.contactPerson || '').trim(),
+    mobile: supplier.mobile.trim(),
+    gstin: (supplier.gstin || '').trim().toUpperCase(),
+    city: (supplier.city || '').trim(),
+    address: (supplier.address || '').trim(),
+    notes: (supplier.notes || '').trim(),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (supplier.id) {
+    const { error } = await supabase.from('suppliers').update(payload).eq('id', supplier.id);
+    if (!error) return;
+  } else {
+    const { error } = await supabase.from('suppliers').insert(payload);
+    if (!error) return;
+  }
+
+  // Fallback to market_catalog if suppliers table is not yet migrated
+  const profileId = supplier.id || crypto.randomUUID();
+  await supabase
+    .from('market_catalog')
+    .delete()
+    .eq('category', '__SUPPLIER_PROFILE__')
+    .eq('variety', profileId);
+  const { error: fbErr } = await supabase.from('market_catalog').insert({
+    category: '__SUPPLIER_PROFILE__',
+    variety: profileId,
+    market_status: JSON.stringify({ ...supplier, id: profileId }),
+    wholesale_range: '',
+  });
+  if (fbErr) throw fbErr;
+}
+
+export async function deleteSupplierProfile(id: string): Promise<void> {
+  if (!isSupabaseConfigured || !supabase || !id) return;
+  await supabase.from('suppliers').delete().eq('id', id);
+  await supabase
+    .from('market_catalog')
+    .delete()
+    .eq('category', '__SUPPLIER_PROFILE__')
+    .eq('variety', id);
 }

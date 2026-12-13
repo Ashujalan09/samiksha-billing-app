@@ -16,7 +16,15 @@ import {
 } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtSigned } from '../core/formatters';
-import { getPurchaseTotal, getSaleNetAmount, getSalePendingAmount } from '../core/ledger';
+import {
+  buildBankBookEntries,
+  buildCashBookEntries,
+  buildPartyLedger,
+  getOperatingExpenseTotals,
+  getPurchaseTotal,
+  getSaleNetAmount,
+  getSalePendingAmount,
+} from '../core/ledger';
 import { getPurchaseLineGST } from '../core/pricing';
 import type { TabId } from '../types/billing';
 
@@ -57,23 +65,19 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
     }
   }
 
-  let totalExpenses = 0;
-  let totalExpRec = 0;
-  let tillDateOperatingCost = 0;
-  for (const e of db.expenses) {
-    const amt = Number(e.amount || 0);
-    const rec =
-      e.receivable !== undefined
-        ? Number(e.receivable || 0)
-        : (e.category || '').toLowerCase() === 'deposit'
-        ? amt
-        : 0;
-    totalExpenses += amt;
-    totalExpRec += rec;
-    if ((e.category || '').toLowerCase() !== 'deposit') {
-      tillDateOperatingCost += Math.max(0, amt - rec);
-    }
-  }
+  const {
+    totalExpenses,
+    totalRecoverable: totalExpRec,
+    operatingCost: tillDateOperatingCost,
+  } = getOperatingExpenseTotals(db);
+
+  const bankClosingBalance =
+    Number(db.bookOpening.bank || 0) +
+    buildBankBookEntries(db).reduce((sum, e) => sum + e.credit - e.debit, 0);
+  const cashClosingBalance =
+    Number(db.bookOpening.cash || 0) +
+    buildCashBookEntries(db).reduce((sum, e) => sum + e.credit - e.debit, 0);
+  const partyLedger = buildPartyLedger(db);
 
   const currentYear = String(new Date().getFullYear());
   let currentYearSales = 0;
@@ -86,13 +90,7 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
       if (st) currentYearCOGS += st.avgCost * Number(it.qty || 0);
     }
   }
-  const currentYearOperatingExpenses = db.expenses
-    .filter(
-      (e) =>
-        String(e.date || '').startsWith(currentYear) &&
-        (e.category || '').toLowerCase() !== 'deposit'
-    )
-    .reduce((sum, e) => sum + Math.max(0, Number(e.amount || 0) - Number(e.receivable || 0)), 0);
+  const currentYearOperatingExpenses = getOperatingExpenseTotals(db, currentYear).operatingCost;
 
   const currentYearNetSurplus = currentYearSales - currentYearCOGS - currentYearOperatingExpenses;
 
@@ -101,18 +99,32 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
     tillDateCOGS += st.avgCost * st.sold;
   }
   const tillDateProfitLoss = totalSales - tillDateCOGS - tillDateOperatingCost;
+  const cashBasisPosition =
+    totalReceived +
+    partyLedger.totalReceived -
+    partyLedger.totalRepaid -
+    totalPurchaseCost -
+    tillDateOperatingCost;
 
   const lowStockItems = stockItems.filter((st) => st.inStock > 0 && st.inStock <= 2);
   const outOfStockItems = stockItems.filter((st) => st.inStock <= 0);
   const priceWarningItems = stockItems.filter((st) => st.floorAboveCeiling);
 
   const collectionPct = totalSales > 0 ? ((totalReceived / totalSales) * 100).toFixed(1) : '100.0';
+  const salesProfit = totalSales - tillDateCOGS;
+  const salesProfitPct = totalSales > 0 ? (salesProfit / totalSales) * 100 : 0;
+  const stockProfitPct =
+    stockTotals.totalSalableValue > 0
+      ? (stockTotals.expectedProfit / stockTotals.totalSalableValue) * 100
+      : 0;
 
   const kpis = [
     {
       label: 'Total Sales Billed',
       val: fmt(totalSales),
-      sub: `${db.sales.length} retail bills issued`,
+      badge: `${salesProfitPct.toFixed(1)}% profit`,
+      badgePositive: salesProfitPct >= 0,
+      sub: `${db.sales.length} bills · Gross profit: ${fmt(salesProfit)}`,
       icon: Receipt,
       iconBg: 'bg-blue-50 text-blue-600',
       accent: 'border-t-blue-600',
@@ -168,6 +180,8 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
     {
       label: 'Stock Salable Value (Our Price)',
       val: fmt(stockTotals.totalSalableValue),
+      badge: `${stockProfitPct.toFixed(1)}% profit`,
+      badgePositive: stockProfitPct >= 0,
       sub: `Expected margin: ${fmt(stockTotals.expectedProfit)}`,
       icon: PackageCheck,
       iconBg: 'bg-emerald-50 text-emerald-600',
@@ -277,12 +291,25 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
                 </div>
               </div>
               <div>
-                <div
-                  className={`text-sm sm:text-xl font-extrabold tracking-tight tabular-nums ${
-                    k.text || 'text-slate-900'
-                  }`}
-                >
-                  {k.val}
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span
+                    className={`text-sm sm:text-xl font-extrabold tracking-tight tabular-nums ${
+                      k.text || 'text-slate-900'
+                    }`}
+                  >
+                    {k.val}
+                  </span>
+                  {'badge' in k && k.badge && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                        k.badgePositive
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      }`}
+                    >
+                      {k.badge}
+                    </span>
+                  )}
                 </div>
                 {k.sub && (
                   <div className="flex items-center justify-between mt-1 sm:mt-1.5 pt-1 sm:pt-1.5 border-t border-slate-100 text-[10px] sm:text-[11px] text-slate-500">
@@ -395,7 +422,18 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
               <dl className="space-y-2.5 text-xs tabular-nums">
                 <div className="flex items-center justify-between py-1 border-b border-slate-100">
                   <dt className="text-slate-600 font-medium">Total Sales Billed</dt>
-                  <dd className="font-bold text-slate-900 text-sm">{fmt(totalSales)}</dd>
+                  <dd className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
+                    <span>{fmt(totalSales)}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        salesProfitPct >= 0
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      }`}
+                    >
+                      {salesProfitPct.toFixed(1)}% profit
+                    </span>
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between py-1 border-b border-slate-100">
                   <dt className="text-slate-600 font-medium">Collections Received</dt>
@@ -458,11 +496,31 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
               </div>
               <dl className="space-y-1.5 text-xs tabular-nums">
                 <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
-                  <dt className="text-slate-600 font-medium">Received in Samiksha Account</dt>
-                  <dd className="font-bold text-blue-700">{fmt(totalReceived)}</dd>
+                  <dt className="text-slate-600 font-medium">Samiksha Bank Balance</dt>
+                  <dd
+                    className={`font-bold ${
+                      bankClosingBalance >= 0 ? 'text-blue-700' : 'text-rose-700'
+                    }`}
+                  >
+                    {fmtSigned(bankClosingBalance)}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
-                  <dt className="text-slate-600 font-medium">Operating Cost Till Date</dt>
+                  <dt className="text-slate-600 font-medium">Cash Book Balance</dt>
+                  <dd
+                    className={`font-bold ${
+                      cashClosingBalance >= 0 ? 'text-slate-900' : 'text-rose-700'
+                    }`}
+                  >
+                    {fmtSigned(cashClosingBalance)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Net Loan Balance (To Pay)</dt>
+                  <dd className="font-bold text-amber-800">{fmt(partyLedger.totalBalance)}</dd>
+                </div>
+                <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">Operating Cost (All Expenses)</dt>
                   <dd className="font-bold text-rose-700">{fmt(tillDateOperatingCost)}</dd>
                 </div>
                 <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
@@ -470,7 +528,7 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
                   <dd className="font-semibold text-slate-800">{fmt(tillDateCOGS)}</dd>
                 </div>
                 <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
-                  <dt className="text-slate-600 font-medium">Profit / Loss After Op. Cost</dt>
+                  <dt className="text-slate-600 font-medium">Profit / Loss (Sales - COGS - Op.)</dt>
                   <dd
                     className={`font-extrabold ${
                       tillDateProfitLoss >= 0 ? 'text-emerald-700' : 'text-rose-700'
@@ -481,13 +539,34 @@ export const DashboardPage: React.FC<{ onNavigate?: (tab: TabId) => void }> = ({
                   </dd>
                 </div>
                 <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
+                  <dt className="text-slate-600 font-medium">
+                    Cash Position (Collections + Loan - Exp.)
+                  </dt>
+                  <dd
+                    className={`font-bold ${
+                      cashBasisPosition >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                    }`}
+                  >
+                    {fmtSigned(cashBasisPosition)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between py-0.5 border-b border-slate-100">
                   <dt className="text-slate-600 font-medium">Stock in Hand (Purchase Cost)</dt>
                   <dd className="font-bold text-slate-900">{fmt(stockTotals.totalPurchaseValue)}</dd>
                 </div>
                 <div className="flex items-center justify-between py-0.5">
                   <dt className="text-slate-600 font-medium">Stock Salable Value (Sale Price)</dt>
-                  <dd className="font-extrabold text-emerald-700">
-                    {fmt(stockTotals.totalSalableValue)}
+                  <dd className="flex items-center gap-1.5 font-extrabold text-emerald-700">
+                    <span>{fmt(stockTotals.totalSalableValue)}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        stockProfitPct >= 0
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      }`}
+                    >
+                      {stockProfitPct.toFixed(1)}% profit
+                    </span>
                   </dd>
                 </div>
               </dl>

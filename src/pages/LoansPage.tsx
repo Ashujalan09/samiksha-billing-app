@@ -5,12 +5,18 @@ import { fmt, fmtDate } from '../core/formatters';
 import {
   buildPartyLedger,
   getEmiScheduleForParty,
+  isPartnerPaidBy,
 } from '../core/ledger';
+import {
+  LedgerEntryEditModal,
+  type EditableLedgerTarget,
+} from '../components/LedgerEntryEditModal';
 import type { LoanRecord } from '../types/billing';
 
 export const LoansPage: React.FC = () => {
   const { db, stockTotals, saveLoan, deleteLoan } = useBilling();
   const statementRef = useRef<HTMLDivElement>(null);
+  const loanFormRef = useRef<HTMLDivElement>(null);
 
   const today = new Date().toISOString().split('T')[0];
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
@@ -28,8 +34,21 @@ export const LoansPage: React.FC = () => {
 
   const [selectedParty, setSelectedParty] = useState<string>('NONE');
   const [emiParty, setEmiParty] = useState<string>('');
+  const [modalTarget, setModalTarget] = useState<EditableLedgerTarget | null>(null);
 
   const partyLedger = useMemo(() => buildPartyLedger(db), [db]);
+
+  const partnerOptions = useMemo(() => {
+    const set = new Set<string>(['Upendra Rana', 'Nirmala Shrungare']);
+    db.loans.forEach((l) => l.bank && set.add(l.bank.trim()));
+    db.expenses.forEach((e) => {
+      if (e.paidBy && isPartnerPaidBy(e.paidBy)) set.add(e.paidBy.trim());
+    });
+    db.vouchers.forEach((v) => {
+      if (v.paidBy && isPartnerPaidBy(v.paidBy)) set.add(v.paidBy.trim());
+    });
+    return Array.from(set);
+  }, [db.loans, db.expenses, db.vouchers]);
 
   const emiParties = useMemo(() => {
     const set = new Set<string>();
@@ -118,6 +137,21 @@ export const LoansPage: React.FC = () => {
     setTimeout(() => statementRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
   };
 
+  const startRepayment = (partyName: string) => {
+    setEditingId(undefined);
+    setLoanDate(today);
+    setLoanType('Loan Repayment');
+    setBank(partyName);
+    setAmount('');
+    setMode('Bank');
+    setRef('');
+    setNote(`Repayment to ${partyName}`);
+    setEmiMonths('');
+    setEmiAmount('');
+    setEmiStart('');
+    setTimeout(() => loanFormRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+  };
+
   const statementRows = useMemo(() => {
     if (selectedParty === 'NONE') return [];
     const filtered = partyLedger.entries.filter(
@@ -195,6 +229,7 @@ export const LoansPage: React.FC = () => {
                 <th className="text-right">Loan Repaid (-)</th>
                 <th className="text-right">Balance as on Date</th>
                 <th className="text-left">Last Entry</th>
+                <th className="text-left">Repay</th>
               </tr>
             </thead>
             <tbody>
@@ -214,6 +249,18 @@ export const LoansPage: React.FC = () => {
                   <td className="text-right text-rose-700 font-medium">{fmt(p.returned)}</td>
                   <td className="text-right font-extrabold text-slate-900">{fmt(p.balance)}</td>
                   <td className="text-slate-600">{fmtDate(p.lastDate)}</td>
+                  <td className="whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        startRepayment(p.party);
+                      }}
+                      className="px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer"
+                    >
+                      Record Repayment
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -265,12 +312,13 @@ export const LoansPage: React.FC = () => {
                 <th className="text-right">Received (+)</th>
                 <th className="text-right">Paid (-)</th>
                 <th className="text-right">Party Balance</th>
+                <th className="text-left">Action</th>
               </tr>
             </thead>
             <tbody>
               {selectedParty === 'NONE' ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-slate-500">
+                  <td colSpan={9} className="p-8 text-center text-slate-500">
                     Click on Shriram Finance, Upendra Rana, or Nirmala Shrungare above to view their
                     chronological loan statement.
                   </td>
@@ -294,6 +342,44 @@ export const LoansPage: React.FC = () => {
                       {r.paid ? fmt(r.paid) : '-'}
                     </td>
                     <td className="text-right font-extrabold text-slate-900">{fmt(r.balance)}</td>
+                    <td className="whitespace-nowrap">
+                      {r.src === 'loan' && r.srcId ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const loan = db.loans.find((l) => l.id === r.srcId);
+                            if (loan) startEdit(loan);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Edit2 className="w-3 h-3" /> Edit
+                        </button>
+                      ) : r.src === 'voucher' && r.srcId ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const voucher = db.vouchers.find((v) => v.id === r.srcId);
+                            if (voucher) setModalTarget({ kind: 'voucher', record: voucher });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Edit2 className="w-3 h-3" /> Edit
+                        </button>
+                      ) : r.src === 'expense' && r.srcId ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const exp = db.expenses.find((e) => e.id === r.srcId);
+                            if (exp) setModalTarget({ kind: 'expense', record: exp });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold cursor-pointer"
+                        >
+                          <Edit2 className="w-3 h-3" /> Edit
+                        </button>
+                      ) : (
+                        <span className="text-slate-300">—</span>
+                      )}
+                    </td>
                   </tr>
                 ))
               )}
@@ -303,7 +389,7 @@ export const LoansPage: React.FC = () => {
       </div>
 
       {/* Add Loan Entry Form */}
-      <div className="no-print ui-card overflow-hidden">
+      <div ref={loanFormRef} className="no-print ui-card overflow-hidden">
         <div className="flex items-center gap-2.5 bg-slate-50/80 border-b border-slate-200 px-5 py-3">
           <PlusCircle className="w-4 h-4 text-blue-600" />
           <h3 className="text-sm font-bold text-slate-900">
@@ -336,15 +422,26 @@ export const LoansPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="ui-label">Lender Name *</label>
+              <label className="ui-label">Lender / Business Partner *</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Shriram Finance, HDFC"
+                list="loan-partner-options"
+                placeholder="e.g. Upendra Rana, Nirmala Shrungare, Shriram Finance"
                 value={bank}
                 onChange={(e) => setBank(e.target.value)}
                 className="ui-input"
               />
+              <datalist id="loan-partner-options">
+                {Array.from(
+                  new Set([
+                    ...partnerOptions,
+                    ...partyLedger.parties.map((p) => p.party),
+                  ])
+                ).map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
             </div>
             <div>
               <label className="ui-label">Amount (₹) *</label>
@@ -652,6 +749,14 @@ export const LoansPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {modalTarget && (
+        <LedgerEntryEditModal
+          target={modalTarget}
+          partnerOptions={partnerOptions}
+          onClose={() => setModalTarget(null)}
+        />
+      )}
     </div>
   );
 };

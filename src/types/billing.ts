@@ -101,6 +101,7 @@ export interface VoucherRecord {
   category: string;
   amount: number;
   mode: string;
+  paidBy?: string;
   ref: string;
   note: string;
 }
@@ -120,6 +121,27 @@ export interface ClearanceItem {
   appliedAt: string;
 }
 
+export interface CustomerProfile {
+  id?: string;
+  name: string;
+  mobile: string;
+  city?: string;
+  address?: string;
+  tag?: string;
+  notes?: string;
+}
+
+export interface SupplierProfile {
+  id?: string;
+  name: string;
+  contactPerson?: string;
+  mobile: string;
+  gstin?: string;
+  city?: string;
+  address?: string;
+  notes?: string;
+}
+
 export interface BillingDatabase {
   sales: SaleRecord[];
   purchases: PurchaseRecord[];
@@ -130,6 +152,8 @@ export interface BillingDatabase {
   loans: LoanRecord[];
   vouchers: VoucherRecord[];
   marketCatalog: MarketCatalogItem[];
+  customers?: CustomerProfile[];
+  suppliers?: SupplierProfile[];
   shopProps: ShopProps;
   pricingSettings: PricingSettings;
   bookOpening: BookOpening;
@@ -142,6 +166,8 @@ export type TabId =
   | 'receivables'
   | 'purchases'
   | 'pricing'
+  | 'customers'
+  | 'suppliers'
   | 'cashbook'
   | 'bankbook'
   | 'cashbank'

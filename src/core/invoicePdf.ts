@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import type { BillingDatabase, SaleRecord } from '../types/billing';
 import type { StockItemSummary } from './ledger';
+import { getCustomerPreviousBalance } from './ledger';
 import { fmtDate } from './formatters';
 
 export interface GeneratedInvoicePdf {
@@ -19,8 +20,17 @@ export function buildWhatsAppInvoiceText(sale: SaleRecord, db: BillingDatabase):
   const subtotal = items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.price || 0), 0);
   const discount = Number(sale.discount || 0);
   const net = subtotal - discount;
+  const previousBalance = getCustomerPreviousBalance(
+    db.sales,
+    sale.customer,
+    sale.mobile,
+    sale.id,
+    sale.billNo,
+    sale.date
+  );
+  const totalReceivable = net + previousBalance;
   const received = Number(sale.received || 0);
-  const due = Math.max(0, net - received);
+  const due = Math.max(0, totalReceivable - received);
 
   const lines = items.map(
     (it, i) =>
@@ -35,9 +45,15 @@ export function buildWhatsAppInvoiceText(sale: SaleRecord, db: BillingDatabase):
     '\n'
   )}\nSub Total: Rs.${subtotal.toFixed(2)}${
     discount ? `\nDiscount: Rs.${discount.toFixed(2)}` : ''
-  }\nNet Total: Rs.${net.toFixed(2)}\nReceived (${sale.mode}): Rs.${received.toFixed(
-    2
-  )}\nBalance Due: Rs.${due.toFixed(
+  }\n${previousBalance > 0.01 ? 'Current Bill Net' : 'Net Total'}: Rs.${net.toFixed(2)}${
+    previousBalance > 0.01
+      ? `\nPrevious Balance: + Rs.${previousBalance.toFixed(
+          2
+        )}\nTotal Receivable: Rs.${totalReceivable.toFixed(2)}`
+      : ''
+  }\nReceived (${sale.mode}): Rs.${received.toFixed(2)}\n${
+    previousBalance > 0.01 ? 'Balance Payable' : 'Balance Due'
+  }: Rs.${due.toFixed(
     2
   )}\n\nPlease find your PDF invoice attached. Goods once sold will be exchanged within 3 days with original bill. Thank you!`;
 }
@@ -223,15 +239,38 @@ export function generateInvoicePdf(
   // Totals Box
   const discount = Number(sale.discount || 0);
   const net = subtotal - discount;
+  const previousBalance = getCustomerPreviousBalance(
+    db.sales,
+    sale.customer,
+    sale.mobile,
+    sale.id,
+    sale.billNo,
+    sale.date
+  );
+  const totalReceivable = net + previousBalance;
   const received = Number(sale.received || 0);
-  const due = Math.max(0, net - received);
+  const due = Math.max(0, totalReceivable - received);
 
   const summaryRows: { label: string; value: string; bold?: boolean }[] = [
     { label: 'Sub Total', value: `Rs. ${subtotal.toFixed(2)}` },
     ...(discount > 0 ? [{ label: 'Discount', value: `- Rs. ${discount.toFixed(2)}` }] : []),
-    { label: 'Net Total', value: `Rs. ${net.toFixed(2)}`, bold: true },
+    {
+      label: previousBalance > 0.01 ? 'Current Bill Net' : 'Net Total',
+      value: `Rs. ${net.toFixed(2)}`,
+      bold: true,
+    },
+    ...(previousBalance > 0.01
+      ? [
+          { label: 'Previous Balance', value: `+ Rs. ${previousBalance.toFixed(2)}` },
+          { label: 'Total Receivable', value: `Rs. ${totalReceivable.toFixed(2)}`, bold: true },
+        ]
+      : []),
     { label: `Received (${sale.mode})`, value: `Rs. ${received.toFixed(2)}` },
-    { label: 'Balance / Due', value: `Rs. ${due.toFixed(2)}`, bold: true },
+    {
+      label: previousBalance > 0.01 ? 'Balance Payable' : 'Balance / Due',
+      value: `Rs. ${due.toFixed(2)}`,
+      bold: true,
+    },
   ];
 
   const boxHeight = summaryRows.length * (5 * scale) + 3 * scale;

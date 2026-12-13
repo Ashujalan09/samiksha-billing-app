@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Edit2, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate } from '../core/formatters';
@@ -12,7 +12,14 @@ import {
 import type { PurchaseItem, PurchaseRecord } from '../types/billing';
 
 export const PurchasesPage: React.FC = () => {
-  const { db, stockItems, savePurchase, deletePurchase } = useBilling();
+  const {
+    db,
+    stockItems,
+    savePurchase,
+    deletePurchase,
+    draftPurchasePrefill,
+    setDraftPurchasePrefill,
+  } = useBilling();
 
   const today = new Date().toISOString().split('T')[0];
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
@@ -26,10 +33,35 @@ export const PurchasesPage: React.FC = () => {
   ]);
   const [saving, setSaving] = useState(false);
 
-  const suppliers = useMemo(
-    () => Array.from(new Set(db.purchases.map((p) => p.supplier).filter(Boolean))),
-    [db.purchases]
-  );
+  const { suppliers, supplierGstinMap } = useMemo(() => {
+    const names = new Set<string>();
+    const gstMap: Record<string, string> = {};
+    db.purchases.forEach((p) => {
+      const name = (p.supplier || '').trim();
+      if (!name) return;
+      names.add(name);
+      if (p.gstin && !gstMap[name.toLowerCase()]) {
+        gstMap[name.toLowerCase()] = p.gstin.trim().toUpperCase();
+      }
+    });
+    (db.suppliers || []).forEach((s) => {
+      const name = (s.name || '').trim();
+      if (!name) return;
+      names.add(name);
+      if (s.gstin) {
+        gstMap[name.toLowerCase()] = s.gstin.trim().toUpperCase();
+      }
+    });
+    return { suppliers: Array.from(names), supplierGstinMap: gstMap };
+  }, [db.purchases, db.suppliers]);
+
+  useEffect(() => {
+    if (draftPurchasePrefill) {
+      setSupplier(draftPurchasePrefill.supplier);
+      setGstin(draftPurchasePrefill.gstin);
+      setDraftPurchasePrefill(null);
+    }
+  }, [draftPurchasePrefill, setDraftPurchasePrefill]);
 
   const itemsSubtotal = useMemo(
     () =>
@@ -169,7 +201,12 @@ export const PurchasesPage: React.FC = () => {
                 list="supplierList"
                 placeholder="Wholesale vendor name"
                 value={supplier}
-                onChange={(e) => setSupplier(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSupplier(val);
+                  const matchedGst = supplierGstinMap[val.trim().toLowerCase()];
+                  if (matchedGst) setGstin(matchedGst);
+                }}
                 className="ui-input"
               />
               <datalist id="supplierList">

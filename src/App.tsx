@@ -11,6 +11,8 @@ import { SalesBillingPage } from './pages/SalesBillingPage';
 import { ReceivablesPage } from './pages/ReceivablesPage';
 import { PurchasesPage } from './pages/PurchasesPage';
 import { StockPricesPage } from './pages/StockPricesPage';
+import { CustomersPage } from './pages/CustomersPage';
+import { SuppliersPage } from './pages/SuppliersPage';
 import { AllTransactionsPage, BookPage } from './pages/BookPages';
 import { LoansPage } from './pages/LoansPage';
 import { ExpensesPage } from './pages/ExpensesPage';
@@ -55,6 +57,8 @@ const AppShell: React.FC = () => {
         )}
         {activeTab === 'purchases' && <PurchasesPage />}
         {activeTab === 'pricing' && <StockPricesPage />}
+        {activeTab === 'customers' && <CustomersPage onNavigate={setActiveTab} />}
+        {activeTab === 'suppliers' && <SuppliersPage onNavigate={setActiveTab} />}
         {activeTab === 'cashbook' && <BookPage mode="cash" />}
         {activeTab === 'bankbook' && <BookPage mode="bank" />}
         {activeTab === 'cashbank' && <AllTransactionsPage />}

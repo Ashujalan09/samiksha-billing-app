@@ -16,7 +16,7 @@ export const ExpensesPage: React.FC = () => {
       mode: e.mode,
       amount: Number(e.amount || 0),
       receivable:
-        e.receivable !== undefined
+        Number(e.receivable || 0) > 0
           ? Number(e.receivable || 0)
           : (e.category || '').toLowerCase() === 'deposit'
           ? Number(e.amount || 0)

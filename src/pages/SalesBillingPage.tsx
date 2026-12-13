@@ -1,11 +1,21 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Edit2, Plus, Printer, Receipt, Search, Trash2, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate, parseBillNum } from '../core/formatters';
+import { getCustomerPreviousBalance } from '../core/ledger';
 import type { SaleItem, SaleRecord } from '../types/billing';
 
 export const SalesBillingPage: React.FC = () => {
-  const { db, stockMap, stockItems, saveSale, deleteSale, setInvoiceToPrint } = useBilling();
+  const {
+    db,
+    stockMap,
+    stockItems,
+    saveSale,
+    deleteSale,
+    setInvoiceToPrint,
+    draftSalePrefill,
+    setDraftSalePrefill,
+  } = useBilling();
 
   const nextBillNo = useMemo(() => {
     let max = 0;
@@ -16,13 +26,28 @@ export const SalesBillingPage: React.FC = () => {
     return `SLF/${String(max + 1).padStart(2, '0')}`;
   }, [db.sales]);
 
-  const custMap = useMemo(() => {
+  const { custMap, custMapLower } = useMemo(() => {
     const map: Record<string, string> = {};
+    const lower: Record<string, { name: string; mobile: string }> = {};
     db.sales.forEach((s) => {
-      if (s.customer && s.mobile && s.mobile !== '-') map[s.customer] = s.mobile;
+      const name = (s.customer || '').trim();
+      const mob = (s.mobile || '').trim();
+      if (name) {
+        if (!map[name]) map[name] = mob && mob !== '-' ? mob : '';
+        if (!lower[name.toLowerCase()]) {
+          lower[name.toLowerCase()] = { name, mobile: mob && mob !== '-' ? mob : '' };
+        }
+      }
     });
-    return map;
-  }, [db.sales]);
+    // Customer Directory profiles override/enrich historical sales
+    (db.customers || []).forEach((c) => {
+      const name = (c.name || '').trim();
+      if (!name) return;
+      map[name] = c.mobile || map[name] || '';
+      lower[name.toLowerCase()] = { name, mobile: c.mobile || lower[name.toLowerCase()]?.mobile || '' };
+    });
+    return { custMap: map, custMapLower: lower };
+  }, [db.sales, db.customers]);
 
   const today = new Date().toISOString().split('T')[0];
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
@@ -34,14 +59,35 @@ export const SalesBillingPage: React.FC = () => {
   const [items, setItems] = useState<SaleItem[]>([{ item: '', category: '', qty: 1, price: 0 }]);
   const [discount, setDiscount] = useState(0);
   const [received, setReceived] = useState(0);
+  const [receivedInput, setReceivedInput] = useState('');
   const [receivedTouched, setReceivedTouched] = useState(false);
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (draftSalePrefill) {
+      setCustomer(draftSalePrefill.customer);
+      setMobile(draftSalePrefill.mobile);
+      setDraftSalePrefill(null);
+    }
+  }, [draftSalePrefill, setDraftSalePrefill]);
+
   const subtotal = items.reduce((s, it) => s + Number(it.qty || 0) * Number(it.price || 0), 0);
   const autoNet = Math.max(0, subtotal - Number(discount || 0));
   const currentReceived = receivedTouched ? received : autoNet;
-  const currentDue = Math.max(0, autoNet - Number(currentReceived || 0));
+  const previousBalance = useMemo(
+    () =>
+      getCustomerPreviousBalance(
+        db.sales,
+        customer,
+        mobile,
+        editingId,
+        editingId ? billNo : undefined
+      ),
+    [db.sales, customer, mobile, editingId, billNo]
+  );
+  const totalReceivableWithPrev = autoNet + previousBalance;
+  const totalBalancePayable = Math.max(0, totalReceivableWithPrev - Number(currentReceived || 0));
 
   const updateItems = (next: SaleItem[], nextDisc = discount) => {
     setItems(next);
@@ -73,6 +119,7 @@ export const SalesBillingPage: React.FC = () => {
     setItems([{ item: '', category: '', qty: 1, price: 0 }]);
     setDiscount(0);
     setReceived(0);
+    setReceivedInput('');
     setReceivedTouched(false);
   };
 
@@ -129,6 +176,7 @@ export const SalesBillingPage: React.FC = () => {
     setItems(s.items.length > 0 ? s.items : [{ item: '', category: '', qty: 1, price: 0 }]);
     setDiscount(s.discount);
     setReceived(s.received);
+    setReceivedInput(String(s.received));
     setReceivedTouched(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -197,8 +245,10 @@ export const SalesBillingPage: React.FC = () => {
                 placeholder="Walk-in or repeat customer"
                 value={customer}
                 onChange={(e) => {
-                  setCustomer(e.target.value);
-                  if (custMap[e.target.value]) setMobile(custMap[e.target.value]);
+                  const val = e.target.value;
+                  setCustomer(val);
+                  const matched = custMapLower[val.trim().toLowerCase()];
+                  if (matched?.mobile) setMobile(matched.mobile);
                 }}
                 className="ui-input"
               />
@@ -434,36 +484,69 @@ export const SalesBillingPage: React.FC = () => {
               />
             </div>
             <div className="lg:col-span-4">
-              <label className="ui-label">Amount Received Now (₹)</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="ui-label mb-0">Amount Received Now (₹)</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReceivedTouched(true);
+                    setReceived(0);
+                    setReceivedInput('0');
+                  }}
+                  className="text-[11px] font-bold text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-md transition cursor-pointer"
+                >
+                  ₹0 Credit
+                </button>
+              </div>
               <input
                 type="number"
+                min="0"
                 step="0.01"
-                required
                 placeholder="0"
-                value={currentReceived === 0 ? '' : currentReceived}
+                value={
+                  receivedTouched
+                    ? receivedInput
+                    : currentReceived === 0
+                    ? ''
+                    : String(currentReceived)
+                }
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => {
+                  const val = e.target.value;
                   setReceivedTouched(true);
-                  setReceived(e.target.value === '' ? 0 : Number(e.target.value));
+                  setReceivedInput(val);
+                  setReceived(val === '' ? 0 : Math.max(0, Number(val)));
                 }}
                 className="ui-input font-bold text-emerald-700 tabular-nums"
               />
             </div>
             <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col justify-between items-start sm:items-end gap-1.5 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-200">
-              <div className="text-xs text-slate-500 space-x-3 tabular-nums w-full flex justify-between sm:justify-end">
+              <div className="text-xs text-slate-500 space-x-3 tabular-nums w-full flex flex-wrap justify-between sm:justify-end">
                 <span>Subtotal: {fmt(subtotal)}</span>
-                {currentDue > 0.01 && (
-                  <span className="text-rose-700 font-bold">Due: {fmt(currentDue)}</span>
+                {previousBalance > 0.01 && (
+                  <span className="text-amber-700 font-bold">
+                    Prev. Bal: {fmt(previousBalance)}
+                  </span>
+                )}
+                {totalBalancePayable > 0.01 && (
+                  <span className="text-rose-700 font-bold">
+                    Payable: {fmt(totalBalancePayable)}
+                  </span>
                 )}
               </div>
               <div className="w-full flex items-baseline justify-between sm:justify-end gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Net Bill
+                  {previousBalance > 0.01 ? 'Total Receivable' : 'Net Bill'}
                 </span>
                 <span className="text-2xl font-black text-slate-900 tabular-nums">
-                  {fmt(autoNet)}
+                  {fmt(totalReceivableWithPrev)}
                 </span>
               </div>
+              {previousBalance > 0.01 && (
+                <div className="text-[11px] text-slate-500 tabular-nums w-full text-right">
+                  Current Bill: {fmt(autoNet)} + Prev. Balance: {fmt(previousBalance)}
+                </div>
+              )}
             </div>
           </div>
 

@@ -4,6 +4,7 @@ import { ToastContainer, type ToastMessage } from '../components/Toast';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
   BillingDatabase,
+  CustomerProfile,
   ExpenseRecord,
   LoanRecord,
   MarketCatalogItem,
@@ -11,29 +12,34 @@ import type {
   PurchaseRecord,
   SaleRecord,
   ShopProps,
+  SupplierProfile,
   VoucherRecord,
 } from '../types/billing';
 import {
   createEmptyDatabase,
+  deleteCustomerProfile,
   deleteExpenseById,
   deleteLoanById,
   deleteMarketCatalogItemById,
   deletePurchaseById,
   deleteSaleById,
+  deleteSupplierProfile,
   deleteVoucherById,
-  insertExpense,
   insertMarketCatalogItem,
-  insertVoucher,
   loadDatabase,
   revertClearanceOverrides,
   saveClearanceOverrides,
   saveLocalFallback,
   saveShopSettings,
   seedBackupToCloud,
+  upsertCustomerProfile,
+  upsertExpense,
   upsertItemOverride,
   upsertLoan,
   upsertPurchase,
   upsertSale,
+  upsertSupplierProfile,
+  upsertVoucher,
 } from '../services/db';
 import { buildStockMap, type StockItemSummary, type StockTotals } from '../core/ledger';
 import { EMBEDDED_BACKUP } from '../core/seedData';
@@ -104,13 +110,23 @@ interface BillingContextValue {
   ) => Promise<void>;
   revertClearanceSale: (itemKeys: string[]) => Promise<void>;
   addExpense: (exp: ExpenseRecord) => Promise<void>;
+  saveExpense: (exp: ExpenseRecord) => Promise<void>;
   deleteExpense: (exp: ExpenseRecord, idx: number) => Promise<void>;
   saveLoan: (loan: LoanRecord) => Promise<void>;
   deleteLoan: (loan: LoanRecord, idx: number) => Promise<void>;
   addVoucher: (v: VoucherRecord) => Promise<void>;
+  saveVoucher: (v: VoucherRecord) => Promise<void>;
   deleteVoucher: (v: VoucherRecord, idx: number) => Promise<void>;
   addMarketItem: (item: MarketCatalogItem) => Promise<void>;
   deleteMarketItem: (item: MarketCatalogItem, idx: number) => Promise<void>;
+  saveCustomer: (customer: CustomerProfile) => Promise<void>;
+  deleteCustomer: (customer: CustomerProfile) => Promise<void>;
+  saveSupplier: (supplier: SupplierProfile) => Promise<void>;
+  deleteSupplier: (supplier: SupplierProfile) => Promise<void>;
+  draftSalePrefill: { customer: string; mobile: string } | null;
+  setDraftSalePrefill: (val: { customer: string; mobile: string } | null) => void;
+  draftPurchasePrefill: { supplier: string; gstin: string } | null;
+  setDraftPurchasePrefill: (val: { supplier: string; gstin: string } | null) => void;
   updateSettings: (
     shopProps: ShopProps,
     pricingSettings: PricingSettings,
@@ -161,6 +177,14 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   } | null>(null);
   const [labelToPrint, setLabelToPrint] = useState<LabelPrintTarget | null>(null);
   const [multiLabelOpen, setMultiLabelOpen] = useState(false);
+  const [draftSalePrefill, setDraftSalePrefill] = useState<{
+    customer: string;
+    mobile: string;
+  } | null>(null);
+  const [draftPurchasePrefill, setDraftPurchasePrefill] = useState<{
+    supplier: string;
+    gstin: string;
+  } | null>(null);
 
   const hasAccess = Boolean(user || isPinVerified);
 
@@ -385,17 +409,22 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const addExpense = async (exp: ExpenseRecord) => {
+  const saveExpense = async (exp: ExpenseRecord) => {
     if (isSupabaseConfigured) {
-      await insertExpense(exp);
+      await upsertExpense(exp);
       await refresh();
     } else {
-      mutateLocal((prev) => ({
-        ...prev,
-        expenses: [{ ...exp, id: crypto.randomUUID() }, ...prev.expenses],
-      }));
+      mutateLocal((prev) => {
+        const idx = exp.id ? prev.expenses.findIndex((e) => e.id === exp.id) : -1;
+        const next = [...prev.expenses];
+        if (idx >= 0) next[idx] = exp;
+        else next.unshift({ ...exp, id: crypto.randomUUID() });
+        return { ...prev, expenses: next };
+      });
     }
   };
+
+  const addExpense = saveExpense;
 
   const deleteExpense = async (exp: ExpenseRecord, idx: number) => {
     if (isSupabaseConfigured && exp.id) {
@@ -436,17 +465,22 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const addVoucher = async (v: VoucherRecord) => {
+  const saveVoucher = async (v: VoucherRecord) => {
     if (isSupabaseConfigured) {
-      await insertVoucher(v);
+      await upsertVoucher(v);
       await refresh();
     } else {
-      mutateLocal((prev) => ({
-        ...prev,
-        vouchers: [{ ...v, id: crypto.randomUUID() }, ...prev.vouchers],
-      }));
+      mutateLocal((prev) => {
+        const idx = v.id ? prev.vouchers.findIndex((item) => item.id === v.id) : -1;
+        const next = [...prev.vouchers];
+        if (idx >= 0) next[idx] = v;
+        else next.unshift({ ...v, id: crypto.randomUUID() });
+        return { ...prev, vouchers: next };
+      });
     }
   };
+
+  const addVoucher = saveVoucher;
 
   const deleteVoucher = async (v: VoucherRecord, idx: number) => {
     if (isSupabaseConfigured && v.id) {
@@ -480,6 +514,62 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       mutateLocal((prev) => ({
         ...prev,
         marketCatalog: prev.marketCatalog.filter((_, i) => i !== idx),
+      }));
+    }
+  };
+
+  const saveCustomer = async (customer: CustomerProfile) => {
+    if (isSupabaseConfigured) {
+      await upsertCustomerProfile(customer);
+      await refresh();
+    } else {
+      mutateLocal((prev) => {
+        const list = prev.customers || [];
+        const idx = customer.id ? list.findIndex((c) => c.id === customer.id) : -1;
+        const next = [...list];
+        if (idx >= 0) next[idx] = customer;
+        else next.unshift({ ...customer, id: crypto.randomUUID() });
+        return { ...prev, customers: next };
+      });
+    }
+  };
+
+  const deleteCustomer = async (customer: CustomerProfile) => {
+    if (isSupabaseConfigured && customer.id) {
+      await deleteCustomerProfile(customer.id);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        customers: (prev.customers || []).filter((c) => c.id !== customer.id),
+      }));
+    }
+  };
+
+  const saveSupplier = async (supplier: SupplierProfile) => {
+    if (isSupabaseConfigured) {
+      await upsertSupplierProfile(supplier);
+      await refresh();
+    } else {
+      mutateLocal((prev) => {
+        const list = prev.suppliers || [];
+        const idx = supplier.id ? list.findIndex((s) => s.id === supplier.id) : -1;
+        const next = [...list];
+        if (idx >= 0) next[idx] = supplier;
+        else next.unshift({ ...supplier, id: crypto.randomUUID() });
+        return { ...prev, suppliers: next };
+      });
+    }
+  };
+
+  const deleteSupplier = async (supplier: SupplierProfile) => {
+    if (isSupabaseConfigured && supplier.id) {
+      await deleteSupplierProfile(supplier.id);
+      await refresh();
+    } else {
+      mutateLocal((prev) => ({
+        ...prev,
+        suppliers: (prev.suppliers || []).filter((s) => s.id !== supplier.id),
       }));
     }
   };
@@ -557,13 +647,23 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         applyClearanceSale,
         revertClearanceSale,
         addExpense,
+        saveExpense,
         deleteExpense,
         saveLoan,
         deleteLoan,
         addVoucher,
+        saveVoucher,
         deleteVoucher,
         addMarketItem,
         deleteMarketItem,
+        saveCustomer,
+        deleteCustomer,
+        saveSupplier,
+        deleteSupplier,
+        draftSalePrefill,
+        setDraftSalePrefill,
+        draftPurchasePrefill,
+        setDraftPurchasePrefill,
         updateSettings,
         seedNov2026Data,
         importBackup,

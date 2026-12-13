@@ -1,26 +1,47 @@
-import React, { useState } from 'react';
-import { ArrowLeftRight, Landmark, PlusCircle, Trash2, Wallet } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowLeftRight, Edit2, Landmark, PlusCircle, Trash2, Wallet, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmt, fmtDate } from '../core/formatters';
 import {
   buildBankBookEntries,
   buildCashBookEntries,
   getPurchaseTotal,
+  isPartnerPaidBy,
 } from '../core/ledger';
+import {
+  LedgerEntryEditModal,
+  type EditableLedgerTarget,
+} from '../components/LedgerEntryEditModal';
+import type { VoucherRecord } from '../types/billing';
 
 export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
-  const { db, addVoucher, deleteVoucher, updateSettings } = useBilling();
+  const { db, saveVoucher, deleteVoucher, updateSettings, notify } = useBilling();
   const isCash = mode === 'cash';
 
   const today = new Date().toISOString().split('T')[0];
+  const [editingVoucherId, setEditingVoucherId] = useState<string | undefined>(undefined);
   const [vDate, setVDate] = useState(today);
   const [vType, setVType] = useState<'Received Voucher' | 'Paid Voucher'>('Received Voucher');
   const [vParty, setVParty] = useState('');
   const [vCategory, setVCategory] = useState('');
   const [vAmount, setVAmount] = useState('');
+  const [vPaidBy, setVPaidBy] = useState('');
   const [vRef, setVRef] = useState('');
   const [vNote, setVNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [modalTarget, setModalTarget] = useState<EditableLedgerTarget | null>(null);
+
+  const partnerOptions = useMemo(() => {
+    const set = new Set<string>(['Upendra Rana', 'Nirmala Shrungare']);
+    db.loans.forEach((l) => l.bank && set.add(l.bank.trim()));
+    db.expenses.forEach((e) => {
+      if (e.paidBy && isPartnerPaidBy(e.paidBy)) set.add(e.paidBy.trim());
+    });
+    db.vouchers.forEach((v) => {
+      if (v.paidBy && isPartnerPaidBy(v.paidBy)) set.add(v.paidBy.trim());
+    });
+    return Array.from(set);
+  }, [db.loans, db.expenses, db.vouchers]);
 
   const openVal = isCash ? Number(db.bookOpening.cash || 0) : Number(db.bookOpening.bank || 0);
   const entries = isCash ? buildCashBookEntries(db) : buildBankBookEntries(db);
@@ -35,27 +56,51 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
     return { ...ev, bal };
   });
 
+  const resetVoucherForm = () => {
+    setEditingVoucherId(undefined);
+    setVDate(today);
+    setVType('Received Voucher');
+    setVParty('');
+    setVCategory('');
+    setVAmount('');
+    setVPaidBy('');
+    setVRef('');
+    setVNote('');
+  };
+
+  const startEditVoucher = (v: VoucherRecord) => {
+    setEditingVoucherId(v.id);
+    setVDate(v.date);
+    setVType(v.type);
+    setVParty(v.party);
+    setVCategory(v.category);
+    setVAmount(String(v.amount));
+    setVPaidBy(v.paidBy || '');
+    setVRef(v.ref);
+    setVNote(v.note);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleVoucherSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(vAmount || 0);
     if (!vDate || !vParty.trim() || amt <= 0) return;
     setSaving(true);
     try {
-      await addVoucher({
+      await saveVoucher({
+        id: editingVoucherId,
         date: vDate,
         type: vType,
         party: vParty.trim(),
         category: vCategory.trim(),
         amount: amt,
         mode: isCash ? 'Cash' : 'Bank',
+        paidBy: isCash ? vPaidBy.trim() : '',
         ref: vRef.trim(),
         note: vNote.trim(),
       });
-      setVParty('');
-      setVCategory('');
-      setVAmount('');
-      setVRef('');
-      setVNote('');
+      notify(editingVoucherId ? 'Voucher updated!' : 'Voucher saved!', 'success');
+      resetVoucherForm();
     } finally {
       setSaving(false);
     }
@@ -94,11 +139,24 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
 
       {/* Voucher Entry Form */}
       <div className="no-print ui-card overflow-hidden">
-        <div className="flex items-center gap-2.5 bg-slate-50/80 border-b border-slate-200 px-5 py-3">
-          <PlusCircle className="w-4 h-4 text-blue-600" />
-          <h3 className="text-sm font-bold text-slate-900">
-            {isCash ? 'Cash' : 'Bank'} Received / Payment Voucher Entry
-          </h3>
+        <div className="flex items-center justify-between gap-2.5 bg-slate-50/80 border-b border-slate-200 px-5 py-3">
+          <div className="flex items-center gap-2.5">
+            <PlusCircle className="w-4 h-4 text-blue-600" />
+            <h3 className="text-sm font-bold text-slate-900">
+              {editingVoucherId
+                ? `Edit ${isCash ? 'Cash' : 'Bank'} Voucher`
+                : `${isCash ? 'Cash' : 'Bank'} Received / Payment Voucher Entry`}
+            </h3>
+          </div>
+          {editingVoucherId && (
+            <button
+              type="button"
+              onClick={resetVoucherForm}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" /> Cancel Edit
+            </button>
+          )}
         </div>
         <form
           onSubmit={handleVoucherSubmit}
@@ -174,7 +232,26 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
               className="ui-input font-mono-code"
             />
           </div>
-          <div className="sm:col-span-2">
+          {isCash && (
+            <div>
+              <label className="ui-label">Paid By (Optional Partner Loan)</label>
+              <input
+                type="text"
+                list="cashbook-paid-by-options"
+                placeholder="Samiksha (Cash Box) or Upendra / Nirmala"
+                value={vPaidBy}
+                onChange={(e) => setVPaidBy(e.target.value)}
+                className="ui-input"
+              />
+              <datalist id="cashbook-paid-by-options">
+                <option value="Samiksha Ladies Fashion" />
+                {partnerOptions.map((p) => (
+                  <option key={p} value={p} />
+                ))}
+              </datalist>
+            </div>
+          )}
+          <div className={isCash ? 'sm:col-span-1' : 'sm:col-span-2'}>
             <label className="ui-label">Narration / Note</label>
             <input
               type="text"
@@ -184,14 +261,33 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
               className="ui-input"
             />
           </div>
-          <div className="sm:col-span-4">
+          {isCash && vType === 'Paid Voucher' && isPartnerPaidBy(vPaidBy) && (
+            <div className="sm:col-span-4 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+              This cash payment will also appear in <strong>{vPaidBy.trim()}</strong>&apos;s Loan
+              Account as Loan Received (+{vAmount ? ` ₹${vAmount}` : ''}).
+            </div>
+          )}
+          <div className="sm:col-span-4 flex flex-wrap gap-2">
             <button
               type="submit"
               disabled={saving}
               className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-xl sm:rounded-lg bg-[#1A56DB] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-2xs transition cursor-pointer min-h-[42px] sm:min-h-0"
             >
-              {saving ? 'Saving...' : `Save Voucher to ${isCash ? 'Cash Book' : 'Bank Book'}`}
+              {saving
+                ? 'Saving...'
+                : editingVoucherId
+                ? 'Update Voucher'
+                : `Save Voucher to ${isCash ? 'Cash Book' : 'Bank Book'}`}
             </button>
+            {editingVoucherId && (
+              <button
+                type="button"
+                onClick={resetVoucherForm}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
           </div>
         </form>
       </div>
@@ -278,20 +374,57 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
                     >
                       {fmt(r.bal)}
                     </td>
-                    <td>
+                    <td className="whitespace-nowrap">
                       {r.src === 'voucher' && r.srcId ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const voucher = db.vouchers.find((v) => v.id === r.srcId);
+                              if (voucher) startEditVoucher(voucher);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-blue-700 bg-blue-50/70 hover:bg-blue-100 border border-blue-200 rounded-md text-[11px] font-semibold cursor-pointer"
+                            title="Edit voucher"
+                          >
+                            <Edit2 className="w-3 h-3" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const vIdx = db.vouchers.findIndex((v) => v.id === r.srcId);
+                              if (vIdx >= 0 && confirm('Delete this voucher?')) {
+                                void deleteVoucher(db.vouchers[vIdx], vIdx);
+                              }
+                            }}
+                            className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-md cursor-pointer"
+                            title="Delete voucher"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : r.src === 'loan' && r.srcId ? (
                         <button
                           type="button"
                           onClick={() => {
-                            const vIdx = db.vouchers.findIndex((v) => v.id === r.srcId);
-                            if (vIdx >= 0 && confirm('Delete this voucher?')) {
-                              void deleteVoucher(db.vouchers[vIdx], vIdx);
-                            }
+                            const loan = db.loans.find((l) => l.id === r.srcId);
+                            if (loan) setModalTarget({ kind: 'loan', record: loan });
                           }}
-                          className="p-1.5 text-rose-700 hover:bg-rose-50 rounded-md cursor-pointer"
-                          title="Delete voucher"
+                          className="inline-flex items-center gap-1 px-2 py-1 text-blue-700 bg-blue-50/70 hover:bg-blue-100 border border-blue-200 rounded-md text-[11px] font-semibold cursor-pointer"
+                          title="Edit loan entry"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Edit2 className="w-3 h-3" /> Edit
+                        </button>
+                      ) : r.src === 'expense' && r.srcId ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const exp = db.expenses.find((e) => e.id === r.srcId);
+                            if (exp) setModalTarget({ kind: 'expense', record: exp });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-blue-700 bg-blue-50/70 hover:bg-blue-100 border border-blue-200 rounded-md text-[11px] font-semibold cursor-pointer"
+                          title="Edit expense entry"
+                        >
+                          <Edit2 className="w-3 h-3" /> Edit
                         </button>
                       ) : (
                         <span className="text-slate-300">—</span>
@@ -304,6 +437,14 @@ export const BookPage: React.FC<{ mode: 'cash' | 'bank' }> = ({ mode }) => {
           </table>
         </div>
       </div>
+
+      {modalTarget && (
+        <LedgerEntryEditModal
+          target={modalTarget}
+          partnerOptions={partnerOptions}
+          onClose={() => setModalTarget(null)}
+        />
+      )}
     </div>
   );
 };
