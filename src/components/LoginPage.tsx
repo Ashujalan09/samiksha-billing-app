@@ -22,6 +22,13 @@ export const LoginPage: React.FC = () => {
   // PIN state
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState<number>(() =>
+    Number(sessionStorage.getItem('samiksha_pin_attempts') || 0)
+  );
+  const [lockedUntil, setLockedUntil] = useState<number>(() =>
+    Number(sessionStorage.getItem('samiksha_pin_lock_until') || 0)
+  );
+  const [lockSecondsLeft, setLockSecondsLeft] = useState<number>(0);
   const pinInputRef = useRef<HTMLInputElement>(null);
 
   // Cloud login state
@@ -42,8 +49,30 @@ export const LoginPage: React.FC = () => {
     }
   }, [mode]);
 
+  // Countdown timer when PIN keypad is temporarily locked
+  useEffect(() => {
+    const updateCountdown = () => {
+      const remaining = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+      setLockSecondsLeft(remaining);
+      if (remaining === 0 && lockedUntil > 0) {
+        setLockedUntil(0);
+        setFailedAttempts(0);
+        sessionStorage.removeItem('samiksha_pin_lock_until');
+        sessionStorage.removeItem('samiksha_pin_attempts');
+        setPinError(null);
+      }
+    };
+    updateCountdown();
+    if (lockedUntil <= Date.now()) return;
+    const timer = setInterval(updateCountdown, 500);
+    return () => clearInterval(timer);
+  }, [lockedUntil]);
+
+  const isPinLocked = lockSecondsLeft > 0;
+
   // Handle PIN entry
   const handlePinDigit = (digit: string) => {
+    if (isPinLocked) return;
     if (pin.length < 4) {
       const nextPin = pin + digit;
       setPin(nextPin);
@@ -51,35 +80,55 @@ export const LoginPage: React.FC = () => {
 
       // Auto-submit on 4th digit
       if (nextPin.length === 4) {
-        validatePin(nextPin);
+        void validatePin(nextPin);
       }
     }
   };
 
   const handlePinBackspace = () => {
+    if (isPinLocked) return;
     setPin((prev) => prev.slice(0, -1));
     setPinError(null);
   };
 
-  const validatePin = (pinToTest: string) => {
-    const success = verifyShopPin(pinToTest);
+  const validatePin = async (pinToTest: string) => {
+    if (isPinLocked) return;
+    const success = await verifyShopPin(pinToTest);
     if (success) {
+      setFailedAttempts(0);
+      setLockedUntil(0);
+      sessionStorage.removeItem('samiksha_pin_attempts');
+      sessionStorage.removeItem('samiksha_pin_lock_until');
       notify('Shop access granted!', 'success');
     } else {
-      setPinError('Incorrect Shop PIN. Please try again or sign in with owner credentials.');
+      const nextAttempts = failedAttempts + 1;
+      setFailedAttempts(nextAttempts);
+      sessionStorage.setItem('samiksha_pin_attempts', String(nextAttempts));
+
+      if (nextAttempts >= 5) {
+        const until = Date.now() + 30_000;
+        setLockedUntil(until);
+        sessionStorage.setItem('samiksha_pin_lock_until', String(until));
+        setPinError('Too many failed attempts. Keypad locked for 30s — or use Owner Sign In.');
+      } else {
+        setPinError(
+          `Incorrect Shop PIN (${5 - nextAttempts} attempts left before 30s cooldown).`
+        );
+      }
       setPin('');
       pinInputRef.current?.focus();
     }
   };
 
   const handlePinKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isPinLocked) return;
     if (e.key === 'Backspace') {
       handlePinBackspace();
     } else if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
       handlePinDigit(e.key);
     } else if (e.key === 'Enter' && pin.length === 4) {
-      validatePin(pin);
+      void validatePin(pin);
     }
   };
 
@@ -257,8 +306,14 @@ export const LoginPage: React.FC = () => {
               })}
             </div>
 
-            {pinError && (
-              <p className="text-xs text-rose-600 font-semibold animate-shake">{pinError}</p>
+            {isPinLocked ? (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700 font-semibold">
+                Keypad temporarily locked ({lockSecondsLeft}s). Use Owner Sign In or wait.
+              </div>
+            ) : (
+              pinError && (
+                <p className="text-xs text-rose-600 font-semibold animate-shake">{pinError}</p>
+              )
             )}
 
             {/* On-screen Numeric Keypad for POS Touchscreens */}
@@ -267,30 +322,34 @@ export const LoginPage: React.FC = () => {
                 <button
                   key={digit}
                   type="button"
+                  disabled={isPinLocked}
                   onClick={() => handlePinDigit(digit)}
-                  className="h-12 rounded-2xl bg-slate-50 hover:bg-blue-50 active:bg-blue-100 border border-slate-200 text-lg font-bold text-slate-800 shadow-2xs transition active:scale-95 cursor-pointer flex items-center justify-center"
+                  className="h-12 rounded-2xl bg-slate-50 hover:bg-blue-50 active:bg-blue-100 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-200 text-lg font-bold text-slate-800 shadow-2xs transition active:scale-95 cursor-pointer flex items-center justify-center"
                 >
                   {digit}
                 </button>
               ))}
               <button
                 type="button"
+                disabled={isPinLocked}
                 onClick={() => setPin('')}
-                className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-500 transition cursor-pointer flex items-center justify-center"
+                className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-200 text-xs font-bold text-slate-500 transition cursor-pointer flex items-center justify-center"
               >
                 Clear
               </button>
               <button
                 type="button"
+                disabled={isPinLocked}
                 onClick={() => handlePinDigit('0')}
-                className="h-12 rounded-2xl bg-slate-50 hover:bg-blue-50 active:bg-blue-100 border border-slate-200 text-lg font-bold text-slate-800 shadow-2xs transition active:scale-95 cursor-pointer flex items-center justify-center"
+                className="h-12 rounded-2xl bg-slate-50 hover:bg-blue-50 active:bg-blue-100 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-200 text-lg font-bold text-slate-800 shadow-2xs transition active:scale-95 cursor-pointer flex items-center justify-center"
               >
                 0
               </button>
               <button
                 type="button"
+                disabled={isPinLocked}
                 onClick={handlePinBackspace}
-                className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition cursor-pointer flex items-center justify-center"
+                className="h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-200 text-slate-700 transition cursor-pointer flex items-center justify-center"
                 title="Backspace"
               >
                 <Delete className="w-5 h-5 text-slate-600" />
@@ -299,8 +358,7 @@ export const LoginPage: React.FC = () => {
 
             <div className="pt-2">
               <p className="text-[11px] text-slate-400">
-                Default PIN is <strong className="text-slate-600 font-bold">2026</strong>. You can
-                customize your Shop PIN in Settings.
+                Enter your 4-digit store counter PIN (configurable in Settings).
               </p>
             </div>
           </div>

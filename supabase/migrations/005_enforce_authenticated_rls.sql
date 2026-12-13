@@ -15,6 +15,7 @@ drop policy if exists "auth_all_item_overrides" on public.item_overrides;
 drop policy if exists "auth_all_expenses" on public.expenses;
 drop policy if exists "auth_all_loans" on public.loans;
 drop policy if exists "auth_all_vouchers" on public.vouchers;
+drop policy if exists "auth_all_market_catalog" on public.market_catalog;
 
 -- Re-create policies strictly for authenticated role
 create policy "auth_all_shop_settings" on public.shop_settings for all to authenticated using (true) with check (true);
@@ -26,3 +27,4 @@ create policy "auth_all_item_overrides" on public.item_overrides for all to auth
 create policy "auth_all_expenses" on public.expenses for all to authenticated using (true) with check (true);
 create policy "auth_all_loans" on public.loans for all to authenticated using (true) with check (true);
 create policy "auth_all_vouchers" on public.vouchers for all to authenticated using (true) with check (true);
+create policy "auth_all_market_catalog" on public.market_catalog for all to authenticated using (true) with check (true);

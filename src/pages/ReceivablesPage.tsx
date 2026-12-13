@@ -36,7 +36,7 @@ export const ReceivablesPage: React.FC<{ onGoToSales: () => void }> = ({ onGoToS
     }
     const mob = raw.length === 10 ? `91${raw}` : raw;
     const msg = `Hello ${p.sale.customer || 'Customer'}, gentle reminder from ${db.shopProps.shopName}.\n\nAn outstanding balance of Rs. ${p.due.toFixed(2)} is pending against Bill No ${p.sale.billNo} dated ${fmtDate(p.sale.date)}.\n\nTotal Bill: Rs. ${p.net.toFixed(2)}\nAmount Paid: Rs. ${(p.sale.received || 0).toFixed(2)}\nBalance Due: Rs. ${p.due.toFixed(2)}\n\nPlease clear the pending amount at your convenience. Thank you!`;
-    window.open(`https://wa.me/${mob}?text=${encodeURIComponent(msg)}`, '_blank');
+    window.open(`https://wa.me/${mob}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
   return (

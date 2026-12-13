@@ -38,6 +38,30 @@ import {
 import { buildStockMap, type StockItemSummary, type StockTotals } from '../core/ledger';
 import { EMBEDDED_BACKUP } from '../core/seedData';
 
+const PIN_HASH_KEY = 'samiksha_pin_hash';
+
+async function hashPin(pin: string): Promise<string> {
+  const salted = `samiksha_pos_v2026:${pin.trim()}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const encoded = new TextEncoder().encode(salted);
+    const digest = await crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  // Fallback for non-HTTPS LAN access where crypto.subtle is unavailable
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < salted.length; i++) {
+    const ch = salted.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+
 export interface LabelPrintTarget {
   item: string;
   category: string;
@@ -54,7 +78,7 @@ interface BillingContextValue {
   isCloudMode: boolean;
   isPinVerified: boolean;
   setIsPinVerified: (verified: boolean) => void;
-  verifyShopPin: (pin: string) => boolean;
+  verifyShopPin: (pin: string) => Promise<boolean>;
   db: BillingDatabase;
   loading: boolean;
   syncing: boolean;
@@ -138,12 +162,17 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [labelToPrint, setLabelToPrint] = useState<LabelPrintTarget | null>(null);
   const [multiLabelOpen, setMultiLabelOpen] = useState(false);
 
+  const hasAccess = Boolean(user || isPinVerified);
+
   const refresh = useCallback(async () => {
     setSyncing(true);
     try {
       const loaded = await loadDatabase();
       setDb(loaded);
       setLastSyncedAt(new Date().toLocaleTimeString('en-IN'));
+      const activePin = loaded.shopProps.shopPin || '2026';
+      const hashed = await hashPin(activePin);
+      localStorage.setItem(PIN_HASH_KEY, hashed);
     } finally {
       setSyncing(false);
       setLoading(false);
@@ -153,28 +182,34 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
       setAuthLoading(false);
-      void refresh();
       return;
     }
 
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user ?? null);
       setAuthLoading(false);
-      void refresh();
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
-      void refresh();
     });
 
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [refresh]);
+  }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (authLoading) return;
+    if (!hasAccess) {
+      setLoading(false);
+      return;
+    }
+    void refresh();
+  }, [authLoading, hasAccess, refresh]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !hasAccess) return;
 
     const channel = supabase
       .channel('samiksha-realtime')
@@ -186,7 +221,7 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => {
       void supabase?.removeChannel(channel);
     };
-  }, [refresh]);
+  }, [hasAccess, refresh]);
 
   const mutateLocal = (updater: (prev: BillingDatabase) => BillingDatabase) => {
     setDb((prev) => {
@@ -197,18 +232,18 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLastSyncedAt(new Date().toLocaleTimeString('en-IN'));
   };
 
-  const verifyShopPin = useCallback(
-    (pin: string): boolean => {
-      const activePin = db.shopProps.shopPin || '2026';
-      if (pin.trim() === activePin.trim()) {
-        setIsPinVerified(true);
-        sessionStorage.setItem('samiksha_shop_unlocked', 'true');
-        return true;
-      }
-      return false;
-    },
-    [db.shopProps.shopPin]
-  );
+  const verifyShopPin = useCallback(async (pin: string): Promise<boolean> => {
+    const candidateHash = await hashPin(pin);
+    const storedHash = localStorage.getItem(PIN_HASH_KEY);
+    const expectedHash = storedHash || (await hashPin('2026'));
+
+    if (candidateHash === expectedHash) {
+      setIsPinVerified(true);
+      sessionStorage.setItem('samiksha_shop_unlocked', 'true');
+      return true;
+    }
+    return false;
+  }, []);
 
   const signOut = async () => {
     if (supabase) {
@@ -221,6 +256,8 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setUser(null);
     setIsPinVerified(false);
     sessionStorage.removeItem('samiksha_shop_unlocked');
+    setDb(createEmptyDatabase());
+    setLastSyncedAt(null);
   };
 
   const saveSale = async (sale: SaleRecord) => {
@@ -452,6 +489,8 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     pricingSettings: PricingSettings,
     bookOpening: { cash: number; bank: number }
   ) => {
+    const activePin = shopProps.shopPin || '2026';
+    localStorage.setItem(PIN_HASH_KEY, await hashPin(activePin));
     if (isSupabaseConfigured) {
       await saveShopSettings(shopProps, pricingSettings, bookOpening);
       await refresh();

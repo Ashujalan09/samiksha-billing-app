@@ -1,10 +1,19 @@
-import React from 'react';
-import { Printer, Share2, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { FileDown, Printer, Share2, X } from 'lucide-react';
 import { useBilling } from '../context/BillingContext';
 import { fmtDate } from '../core/formatters';
+import { buildWhatsAppInvoiceText, generateInvoicePdf } from '../core/invoicePdf';
+
+const AUTO_WA_PDF_KEY = 'samiksha_auto_whatsapp_pdf';
 
 export const InvoiceModal: React.FC = () => {
-  const { invoiceToPrint, setInvoiceToPrint, db, stockMap } = useBilling();
+  const { invoiceToPrint, setInvoiceToPrint, db, stockMap, notify } = useBilling();
+  const [autoShareOnPrint, setAutoShareOnPrint] = useState<boolean>(() => {
+    const saved = localStorage.getItem(AUTO_WA_PDF_KEY);
+    return saved === null ? true : saved === 'true';
+  });
+  const [sharingPdf, setSharingPdf] = useState(false);
+
   if (!invoiceToPrint) return null;
 
   const { sale, quarter } = invoiceToPrint;
@@ -15,32 +24,117 @@ export const InvoiceModal: React.FC = () => {
   const received = Number(sale.received || 0);
   const due = Math.max(0, net - received);
 
-  const handlePrint = () => {
-    window.print();
+  const triggerDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const handleWhatsApp = () => {
-    const raw = String(sale.mobile || '').replace(/\D/g, '');
-    if (raw.length < 10) {
-      alert('Customer Mobile not found on this bill. Edit the bill to add a 10-digit mobile number.');
+  const handleDownloadPdf = () => {
+    const { blob, filename } = generateInvoicePdf(sale, db, stockMap, quarter);
+    triggerDownload(blob, filename);
+    notify(`Saved ${filename}`, 'success');
+  };
+
+  const sharePdfToWhatsApp = async (skipNativeShare = false) => {
+    setSharingPdf(true);
+    try {
+      const { blob, file, filename } = generateInvoicePdf(sale, db, stockMap, quarter);
+      const msg = buildWhatsAppInvoiceText(sale, db);
+
+      // 1. Mobile / Tablet / Supported browsers: native share sheet with PDF attached
+      if (
+        !skipNativeShare &&
+        typeof navigator !== 'undefined' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
+        try {
+          await navigator.share({
+            title: `Invoice ${sale.billNo} - ${db.shopProps.shopName}`,
+            text: msg,
+            files: [file],
+          });
+          notify('Invoice PDF shared!', 'success');
+          return;
+        } catch (err: any) {
+          if (err?.name === 'AbortError') return;
+          // Fall through to download + wa.me if native share fails
+        }
+      }
+
+      // 2. Desktop fallback: download PDF + open WhatsApp chat with bill summary
+      triggerDownload(blob, filename);
+
+      const raw = String(sale.mobile || '').replace(/\D/g, '');
+      if (raw.length >= 10) {
+        const mob = raw.length === 10 ? `91${raw}` : raw;
+        window.open(
+          `https://wa.me/${mob}?text=${encodeURIComponent(msg)}`,
+          '_blank',
+          'noopener,noreferrer'
+        );
+        notify(`Downloaded ${filename} & opened WhatsApp — attach the PDF in chat!`, 'info');
+      } else {
+        notify(
+          `Downloaded ${filename}. Add a 10-digit customer mobile on the bill to auto-open WhatsApp.`,
+          'info'
+        );
+      }
+    } finally {
+      setSharingPdf(false);
+    }
+  };
+
+  const handleToggleAutoShare = (checked: boolean) => {
+    setAutoShareOnPrint(checked);
+    localStorage.setItem(AUTO_WA_PDF_KEY, String(checked));
+  };
+
+  const handlePrint = async () => {
+    if (autoShareOnPrint) {
+      // Download PDF first (doesn't steal focus), print, then open WhatsApp / Share Sheet
+      const { blob, file, filename } = generateInvoicePdf(sale, db, stockMap, quarter);
+      const msg = buildWhatsAppInvoiceText(sale, db);
+      const canNativeShare =
+        typeof navigator !== 'undefined' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] });
+
+      if (!canNativeShare) {
+        triggerDownload(blob, filename);
+      }
+
+      window.print();
+
+      if (canNativeShare) {
+        await sharePdfToWhatsApp(false);
+      } else {
+        const raw = String(sale.mobile || '').replace(/\D/g, '');
+        if (raw.length >= 10) {
+          const mob = raw.length === 10 ? `91${raw}` : raw;
+          window.open(
+            `https://wa.me/${mob}?text=${encodeURIComponent(msg)}`,
+            '_blank',
+            'noopener,noreferrer'
+          );
+          notify(`Downloaded ${filename} & opened WhatsApp — attach the PDF in chat!`, 'info');
+        } else {
+          notify(
+            `Downloaded ${filename}. Add customer mobile on bill to open WhatsApp directly.`,
+            'info'
+          );
+        }
+      }
       return;
     }
-    const mob = raw.length === 10 ? `91${raw}` : raw;
-    const lines = items.map(
-      (it, i) =>
-        `${i + 1}. ${it.item} - ${it.qty} x Rs.${it.price} = Rs.${(it.qty * it.price).toFixed(2)}`
-    );
-    const msg = `Hello${sale.customer ? ` ${sale.customer}` : ''}, Thank you for shopping at ${
-      db.shopProps.shopName
-    }, Mundhwa, Pune.\n\nBill No: ${sale.billNo} (${fmtDate(sale.date)})\n${lines.join(
-      '\n'
-    )}\nSub Total: Rs.${subtotal.toFixed(2)}${
-      discount ? `\nDiscount: Rs.${discount.toFixed(2)}` : ''
-    }\nNet Total: Rs.${net.toFixed(2)}\nReceived (${sale.mode}): Rs.${received.toFixed(
-      2
-    )}\nBalance Due: Rs.${due.toFixed(2)}\n\nGoods once sold will be exchanged within 3 days with original bill. Thank you!`;
 
-    window.open(`https://wa.me/${mob}?text=${encodeURIComponent(msg)}`, '_blank');
+    window.print();
   };
 
   return (
@@ -51,45 +145,63 @@ export const InvoiceModal: React.FC = () => {
         }`}
       >
         {/* Action Bar */}
-        <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 sm:pb-4 mb-3 sm:mb-4 border-b border-slate-200">
-          <div className="flex items-center justify-between">
+        <div className="no-print flex flex-col gap-2.5 pb-3 sm:pb-4 mb-3 sm:mb-4 border-b border-slate-200">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-800">
               {quarter ? '1/4 Page Bill Preview (A6)' : 'Retail Tax Invoice Preview (A4)'}
             </h3>
             <button
               type="button"
               onClick={() => setInvoiceToPrint(null)}
-              className="sm:hidden p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer min-h-[38px] sm:min-h-0"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Print Bill
-            </button>
-            <button
-              type="button"
-              onClick={handleWhatsApp}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer min-h-[38px] sm:min-h-0"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              WhatsApp
-            </button>
-            <button
-              type="button"
-              onClick={() => setInvoiceToPrint(null)}
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0"
+              aria-label="Close"
             >
               <X className="w-3.5 h-3.5" />
-              Close
+              <span className="hidden sm:inline">Close</span>
             </button>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handlePrint()}
+              disabled={sharingPdf}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              {autoShareOnPrint ? 'Print & Share PDF' : 'Print Bill'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void sharePdfToWhatsApp(false)}
+              disabled={sharingPdf}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              {sharingPdf ? 'Preparing...' : 'WhatsApp PDF'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              title="Download PDF Invoice"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              Save PDF
+            </button>
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none w-fit">
+            <input
+              type="checkbox"
+              checked={autoShareOnPrint}
+              onChange={(e) => handleToggleAutoShare(e.target.checked)}
+              className="w-3.5 h-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+            />
+            <span>
+              Automatically download &amp; share PDF on WhatsApp when printing
+            </span>
+          </label>
         </div>
 
         {/* Printable Invoice Box */}
